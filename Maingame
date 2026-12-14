@@ -3,6 +3,7 @@ from tkinter import ttk, messagebox, simpledialog
 import random
 import json
 import os
+import time
 
 SAVE_FILE = "number_rpg_v10_master.json"
 
@@ -28,36 +29,163 @@ BOSS_DATA = [
     {"id": "emperor", "name": "👑 Hư Không Ma Đế", "el": "🌑 Ám", "max": 25000, "hp": 3800, "dmg": 42, "reward": 13500, "skill": "Hỗn mang: Dùng mọi tuyệt kỹ & Phase 2 siêu cấp"}
 ]
 
+CLASS_DATA = {
+    "none": {
+        "name": "🌱 Tân Thủ Tự Do",
+        "passive": "Chưa thức tỉnh nghề nghiệp (Có thể chọn miễn phí tại Thánh Đường)",
+        "skill_name": "Tụ Lực Cơ Bản",
+        "skill_desc": "Hồi 20 HP & tăng +15% Nộ khí"
+    },
+    "sword_saint": {
+        "name": "⚔️ Kiếm Thánh",
+        "passive": "+30% Sát thương vật lý & nhân đôi tốc độ tích Combo",
+        "skill_name": "Vạn Kiếm Quy Tông",
+        "skill_desc": "Gây sát thương chuẩn cực lớn theo cấp Kiếm & x2 Combo hiện tại"
+    },
+    "archmage": {
+        "name": "🔮 Đại Pháp Sư",
+        "passive": "Mở rộng vùng đoán trúng thêm +35% & tăng 20% sát thương khắc hệ",
+        "skill_name": "Ma Trận Không Gian",
+        "skill_desc": "Thu hẹp 40% phạm vi số bí mật & hồi +25% Nộ khí"
+    },
+    "assassin": {
+        "name": "🗡️ Thích Khách",
+        "passive": "+15% Tỷ lệ Chí mạng, Chí mạng gây x2.5 sát thương & cướp Xu",
+        "skill_name": "Ảnh Phân Thân",
+        "skill_desc": "Chém 2 nhát chí mạng liên tiếp & cướp ngay +50 Xu"
+    },
+    "paladin": {
+        "name": "🛡️ Thánh Kỵ Sĩ",
+        "passive": "+35% Máu tối đa & giảm 20% sát thương từ Boss",
+        "skill_name": "Thánh Khiên Bất Tử",
+        "skill_desc": "Tạo Khiên miễn nhiễm tuyệt kỹ, phá khóa Phase & hồi 40% HP"
+    },
+    "oracle": {
+        "name": "👁️ Nhà Tiên Tri",
+        "passive": "25% tỷ lệ tự động soi chữ số đầu/cuối mỗi lượt đoán",
+        "skill_name": "Thiên Cơ Bất Khả Lộ",
+        "skill_desc": "Tiết lộ tổng các chữ số, tính chẵn/lẻ & khoanh vùng hẹp"
+    },
+    "berserker": {
+        "name": "🪓 Chiến Binh Cuồng Nộ",
+        "passive": "Máu càng thấp sát thương càng tăng (lên tới +120% ST)",
+        "skill_name": "Huyết Chiến Cuồng Bạo",
+        "skill_desc": "Hy sinh 20% HP hiện tại để giáng đòn x3 sát thương & +50% Nộ"
+    }
+}
+
+SKILL_TREE_NODES = {
+    "atk_1": {"branch": "⚔️ Sát Lực", "name": "Cường Hóa Lưỡi Kiếm", "max_lv": 5, "desc": "+12 Sát thương cơ bản mỗi cấp"},
+    "atk_2": {"branch": "⚔️ Sát Lực", "name": "Nhãn Quan Chí Mạng", "max_lv": 5, "desc": "+4% Tỷ lệ chí mạng mỗi cấp"},
+    "atk_3": {"branch": "⚔️ Sát Lực", "name": "Phá Giáp Hư Không", "max_lv": 5, "desc": "+8% Sát thương xuyên giáp Boss mỗi cấp"},
+    "wis_1": {"branch": "🧠 Trí Tuệ", "name": "Trường Lực Cảm Ứng", "max_lv": 5, "desc": "+8% Mở rộng khoảng đoán trúng mỗi cấp"},
+    "wis_2": {"branch": "🧠 Trí Tuệ", "name": "Tụ Nộ Thần Tốc", "max_lv": 5, "desc": "+5 Nộ khí nhận thêm mỗi lượt đoán"},
+    "wis_3": {"branch": "🧠 Trí Tuệ", "name": "Phản Xạ Tuyệt Đối", "max_lv": 5, "desc": "+6% Tỷ lệ né tránh sát thương Boss mỗi cấp"},
+    "luk_1": {"branch": "💰 Tài Lộc", "name": "Bàn Tay Hoàng Kim", "max_lv": 5, "desc": "+10% Xu thưởng khi hạ Boss mỗi cấp"},
+    "luk_2": {"branch": "💰 Tài Lộc", "name": "Thợ Săn Kho Báu", "max_lv": 5, "desc": "+5% Tỷ lệ rơi Đá Quý & Mảnh Pet mỗi cấp"},
+    "luk_3": {"branch": "💰 Tài Lộc", "name": "Tinh Thông Luyện Khí", "max_lv": 5, "desc": "+6% Tỷ lệ rơi Đá Rèn Trang Bị mỗi cấp"}
+}
+
+GEAR_SLOTS = {
+    "weapon": {"name": "🗡️ Vũ Khí", "stat_name": "Sát thương", "base_val": 12},
+    "helmet": {"name": "🪖 Mũ Giáp", "stat_name": "Máu tối đa", "base_val": 20},
+    "armor":  {"name": "🛡️ Áo Giáp", "stat_name": "Giảm sát thương", "base_val": 4},
+    "gloves": {"name": "🧤 Găng Tay", "stat_name": "Tỷ lệ Chí mạng %", "base_val": 3},
+    "boots":  {"name": "👢 Giày Chiến", "stat_name": "Tỷ lệ Né đòn %", "base_val": 3},
+    "amulet": {"name": "📿 Dây Chuyền", "stat_name": "Tăng % Xu & Nộ", "base_val": 8}
+}
+
+GEAR_TIERS = [
+    {"name": "Thường", "color": "#cdd6f4", "mult": 1.0},
+    {"name": "Tinh Xảo", "color": "#a6e3a1", "mult": 1.4},
+    {"name": "Hiếm", "color": "#89b4fa", "mult": 1.9},
+    {"name": "Sử Thi", "color": "#cba6f7", "mult": 2.6},
+    {"name": "Truyền Thuyết", "color": "#fab387", "mult": 3.5},
+    {"name": "Thần Thoại", "color": "#f9e2af", "mult": 5.0}
+]
+
 PET_SPECIES = {
     "cat": {
-        "stages": ["🐱 Mèo Con Chiêu Tài", "🐈 Mèo Thần Tài", "🦁 Kim Sư Hoàng Kim"],
+        "rarity": "R",
+        "el": "⚡ Lôi",
+        "stages": ["🐱 Mèo Con Chiêu Tài", "🐈 Mèo Thần Tài", "🦁 Kim Sư Hoàng Kim", "👑 Thần Miêu Tài Lộc"],
         "cost": 200,
-        "passive": "Tăng +(15 + 5*Lv)% Xu thưởng",
+        "passive": "Tăng +(15 + 6*Lv)% Xu thưởng khi hạ Boss",
         "active_name": "Mưa Tiền Vàng",
-        "active_desc": "Nhận ngay Xu theo cấp Pet & hồi 20 HP"
+        "active_desc": "Nhận ngay Xu theo cấp Pet & hồi 25 HP"
     },
     "fox": {
-        "stages": ["🦊 Tiểu Hồ Ly", "🔥 Cáo Lửa Tinh Nghịch", "🦊 Cửu Vĩ Thiên Hồ"],
-        "cost": 300,
-        "passive": "Đốt Boss +(8*Lv) HP mỗi lượt",
+        "rarity": "SR",
+        "el": "🔥 Hỏa",
+        "stages": ["🦊 Tiểu Hồ Ly", "🔥 Cáo Lửa Tinh Nghịch", "🦊 Cửu Vĩ Thiên Hồ", "☀️ Thái Dương Yêu Hồ"],
+        "cost": 320,
+        "passive": "Đốt Boss +(10*Lv) HP chuẩn mỗi lượt",
         "active_name": "Hồ Hỏa Phần Thiên",
         "active_desc": "Thiêu đốt 18% HP hiện tại của Boss"
     },
     "owl": {
-        "stages": ["🦉 Cú Nhỏ Tò Mò", "🔮 Cú Tiên Tri", "🦅 Phượng Hoàng Trí Tuệ"],
+        "rarity": "SR",
+        "el": "🌑 Ám",
+        "stages": ["🦉 Cú Nhỏ Tò Mò", "🔮 Cú Tiên Tri", "🦅 Phượng Trí Tuệ", "🌌 Thiên Nhãn Tinh Linh"],
         "cost": 400,
-        "passive": "Tăng tỉ lệ gợi ý khoảng số",
+        "passive": "Tăng tỉ lệ tự động soi khoảng số bí mật",
         "active_name": "Thiên Nhãn Soi Thấu",
         "active_desc": "Thu hẹp phạm vi số bí mật cực chuẩn"
     },
+    "turtle": {
+        "rarity": "SR",
+        "el": "💧 Thủy",
+        "stages": ["🐢 Rùa Con Mai Đá", "🛡️ Quy Giáp Chiến", "🌊 Huyền Vũ Trấn Hải", "💠 Bắc Đẩu Huyền Vũ"],
+        "cost": 480,
+        "passive": "Giảm (2 + Lv)% sát thương Boss & phản lại 15 HP",
+        "active_name": "Huyền Vũ Bất Hoại",
+        "active_desc": "Tạo Khiên Chắn & giảm 50% sát thương nhận 2 lượt"
+    },
+    "wolf": {
+        "rarity": "SSR",
+        "el": "🌑 Ám",
+        "stages": ["🐺 Sói Con Hoang Dã", "🌒 Lang Vương Bóng Đêm", "🌑 Ma Sói Nguyệt Thực", "⚔️ Thiên Lang Phá Quân"],
+        "cost": 650,
+        "passive": "Tăng +(Lv*1.5)% Chí mạng & cướp +(5*Lv) Xu mỗi đòn trúng",
+        "active_name": "Nguyệt Thực Cuồng Trảm",
+        "active_desc": "Gây sát thương chí mạng x2.5 & lộ chữ số hàng đơn vị"
+    },
+    "unicorn": {
+        "rarity": "SSR",
+        "el": "🌿 Mộc",
+        "stages": ["🦄 Ngựa Một Sừng", "✨ Bạch Kỳ Lân", "🌟 Thánh Thú Quang Minh", "🌈 Hỗn Nguyên Kỳ Lân"],
+        "cost": 800,
+        "passive": "Tăng +(5 + Lv)% Nộ khí mỗi lượt & tự giải Mù/Đảo ngược",
+        "active_name": "Thánh Quang Tẩy Trần",
+        "active_desc": "Đầy ngay +60% Nộ khí, phá khóa Phase & hồi 35% HP"
+    },
     "dragon": {
-        "stages": ["🦎 Thằn Lằn Lửa", "🐲 Tiểu Long Hộ Mệnh", "🐉 Thanh Long Thần Thú"],
-        "cost": 550,
-        "passive": "Hồi +(4 + 2*Lv) HP mỗi lượt",
+        "rarity": "SSR",
+        "el": "💧 Thủy",
+        "stages": ["🦎 Thằn Lằn Lửa", "🐲 Tiểu Long Hộ Mệnh", "🐉 Thanh Long Thần Thú", "⚡ Tổ Long Hỗn Độn"],
+        "cost": 950,
+        "passive": "Hồi +(6 + 3*Lv) HP mỗi lượt chiến đấu",
         "active_name": "Long Thần Hộ Thể",
-        "active_desc": "Hồi 40% HP tối đa & tạo Khiên miễn nhiễm"
+        "active_desc": "Hồi 45% HP tối đa & tạo Khiên miễn nhiễm tuyệt kỹ"
+    },
+    "phoenix": {
+        "rarity": "UR",
+        "el": "🔥 Hỏa",
+        "stages": ["🐤 Chim Lửa Nhỏ", "🔥 Hỏa Điểu Tái Sinh", "🦅 Phượng Hoàng Lửa", "👑 Bất Tử Thần Phượng"],
+        "cost": 1500,
+        "passive": "Hồi sinh 1 lần/trận với 50% HP khi gục ngã + đốt 15*Lv HP",
+        "active_name": "Niết Bàn Trùng Sinh",
+        "active_desc": "Đốt 25% HP Boss, hồi 50% HP bản thân & tăng +3 Combo"
     }
 }
+
+PET_COLLARS = [
+    {"lv": 0, "name": "Chưa đeo vòng", "bonus": 1.0, "cost_coins": 0, "cost_gems": 0},
+    {"lv": 1, "name": "🥉 Vòng Đồng Luyện Thú", "bonus": 1.2, "cost_coins": 300, "cost_gems": 1},
+    {"lv": 2, "name": "🥈 Vòng Bạc Linh Hồn", "bonus": 1.45, "cost_coins": 800, "cost_gems": 3},
+    {"lv": 3, "name": "🥇 Vòng Vàng Thánh Thú", "bonus": 1.8, "cost_coins": 2000, "cost_gems": 6},
+    {"lv": 4, "name": "👑 Vương Miện Thần Thú", "bonus": 2.3, "cost_coins": 5000, "cost_gems": 12}
+]
 
 def create_default_profile(name):
     return {
@@ -65,7 +193,23 @@ def create_default_profile(name):
         "coins": 0,
         "gems": 0,
         "pet_food": 0,
+        "super_food": 0,
+        "pet_shards": 0,
+        "forge_stones": 0,
+        "gacha_tickets": 0,
+        "gacha_pity": 0,
         "rebirth": 0,
+        "player_class": "none",
+        "skill_points": 2,
+        "skills": {k: 0 for k in SKILL_TREE_NODES},
+        "gear": {
+            "weapon": {"lv": 1, "tier": 0},
+            "helmet": {"lv": 1, "tier": 0},
+            "armor":  {"lv": 1, "tier": 0},
+            "gloves": {"lv": 1, "tier": 0},
+            "boots":  {"lv": 1, "tier": 0},
+            "amulet": {"lv": 1, "tier": 0}
+        },
         "weapon_el": "🔥 Hỏa",
         "best_record": None,
         "tower_floor": 1,
@@ -78,23 +222,27 @@ def create_default_profile(name):
         "armor_lv": 1,
         "crit_lv": 1,
         "gem_socket_lv": 0,
+        "awaken_lv": 0,
+        "pet_collar_lv": 0,
         "pets": {},
         "equipped_pet": None,
+        "expedition_pet": None,
+        "expedition_start": 0,
         "claimed_quests": []
     }
 
-class NumberRPGv10:
+class NumberRPGv12:
     def __init__(self, root):
         self.root = root
-        self.root.title("👑 ĐOÁN SỐ RPG v10.1: ĐẤU TRƯỜNG ĐA NGƯỜI CHƠI & THẦN THÚ")
+        self.root.title("👑 ĐOÁN SỐ RPG v12.0: THÁNH ĐƯỜNG CHUYỂN CHỨC & CÂY KỸ NĂNG")
 
-        win_w, win_h = 980, 600
+        win_w, win_h = 1060, 640
         scr_w = self.root.winfo_screenwidth()
         scr_h = self.root.winfo_screenheight()
         pos_x = max(0, (scr_w - win_w) // 2)
         pos_y = max(0, (scr_h - win_h) // 2 - 20)
         self.root.geometry(f"{win_w}x{win_h}+{pos_x}+{pos_y}")
-        self.root.minsize(920, 560)
+        self.root.minsize(980, 600)
         self.root.configure(bg="#11111b")
 
         self.db = self.load_database()
@@ -107,6 +255,9 @@ class NumberRPGv10:
         self.combo = 0
         self.rage = 0
         self.pet_cd = 0
+        self.class_cd = 0
+        self.phoenix_revived = False
+        self.turtle_guard_turns = 0
 
         self.player_hp = 100
         self.player_max_hp = 100
@@ -133,8 +284,31 @@ class NumberRPGv10:
 
         self.setup_ui()
         self.refresh_all_ui()
-        self.log("👑 ĐOÁN SỐ RPG v10.1 SẴN SÀNG! Thanh nhập số đã được ghim nổi bật ngay trên sàn đấu.", "gold")
-        self.log("👥 Chọn tab '👥 PvP & Tổ Đội' để đấu 2-6 người, Đặt Bom, Mật Mã hoặc Tổ Đội Đánh Boss!", "info")
+        self.log("👑 ĐOÁN SỐ RPG v12.0 SẴN SÀNG! Cập nhật siêu lớn: 6 Hệ Phái Chuyển Chức, Cây Kỹ Năng 9 Nhánh & 6 Ô Trang Bị Thần Thoại!", "gold")
+        self.log("🏛️ Hãy vào tab '🏛️ Chức & Kỹ Năng' để thức tỉnh nghề nghiệp miễn phí và cộng điểm kỹ năng!", "info")
+
+    def migrate_profile(self, prof):
+        default = create_default_profile(prof.get("name", "Player"))
+        for k, v in default.items():
+            if k not in prof:
+                prof[k] = v
+        for sk in SKILL_TREE_NODES:
+            if sk not in prof["skills"]:
+                prof["skills"][sk] = 0
+        for slot in GEAR_SLOTS:
+            if slot not in prof["gear"]:
+                prof["gear"][slot] = {"lv": 1, "tier": 0}
+        # Đồng bộ cấp vũ khí/giáp cũ sang hệ thống 6 ô trang bị mới
+        if prof.get("weapon_lv", 1) > prof["gear"]["weapon"]["lv"]:
+            prof["gear"]["weapon"]["lv"] = prof["weapon_lv"]
+        if prof.get("armor_lv", 1) > prof["gear"]["armor"]["lv"]:
+            prof["gear"]["armor"]["lv"] = prof["armor_lv"]
+        if prof.get("crit_lv", 1) > prof["gear"]["gloves"]["lv"]:
+            prof["gear"]["gloves"]["lv"] = prof["crit_lv"]
+        for pid, pinfo in prof["pets"].items():
+            if "stars" not in pinfo:
+                pinfo["stars"] = 0
+        return prof
 
     def load_database(self):
         if os.path.exists(SAVE_FILE):
@@ -142,8 +316,10 @@ class NumberRPGv10:
                 with open(SAVE_FILE, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     if "profiles" in data and data["profiles"]:
+                        for k in data["profiles"]:
+                            data["profiles"][k] = self.migrate_profile(data["profiles"][k])
                         return data
-            except:
+            except Exception:
                 pass
         return {
             "current_user": "Player 1",
@@ -162,18 +338,77 @@ class NumberRPGv10:
     def player(self):
         return self.db["profiles"][self.active_user]
 
+    def get_gear_stat(self, prof, slot):
+        g = prof["gear"][slot]
+        base = GEAR_SLOTS[slot]["base_val"]
+        tier_mult = GEAR_TIERS[g["tier"]]["mult"]
+        return int(g["lv"] * base * tier_mult)
+
+    def get_total_stats(self, prof):
+        pclass = prof.get("player_class", "none")
+        sk = prof.get("skills", {})
+        rebirth_mult = 1 + prof.get("rebirth", 0)
+
+        w_stat = self.get_gear_stat(prof, "weapon")
+        h_stat = self.get_gear_stat(prof, "helmet")
+        a_stat = self.get_gear_stat(prof, "armor")
+        g_stat = self.get_gear_stat(prof, "gloves")
+        b_stat = self.get_gear_stat(prof, "boots")
+        am_stat = self.get_gear_stat(prof, "amulet")
+
+        max_hp = 100 + h_stat + (prof.get("armor_lv", 1) - 1) * 15
+        if pclass == "paladin":
+            max_hp = int(max_hp * 1.35)
+
+        atk = (w_stat + prof.get("gem_socket_lv", 0) * 22 + prof.get("awaken_lv", 0) * 45 + sk.get("atk_1", 0) * 12) * rebirth_mult
+        if pclass == "sword_saint":
+            atk = int(atk * 1.30)
+
+        armor = a_stat
+        crit_rate = g_stat + sk.get("atk_2", 0) * 4 + (15 if pclass == "assassin" else 0)
+        dodge_rate = min(55, b_stat + sk.get("wis_3", 0) * 6)
+        amulet_bonus = am_stat
+
+        return {
+            "max_hp": max_hp,
+            "atk": int(atk),
+            "armor": armor,
+            "crit_rate": crit_rate,
+            "dodge_rate": dodge_rate,
+            "amulet_bonus": amulet_bonus
+        }
+
     def shake_window(self):
         x, y = self.root.winfo_x(), self.root.winfo_y()
-        for dx in [-5, 5, -3, 3, 0]:
-            self.root.geometry(f"+{x+dx}+{y}")
-            self.root.update()
+        offsets = [-5, 5, -3, 3, 0]
+        for idx, dx in enumerate(offsets):
+            self.root.after(idx * 25, lambda d=dx: self.root.geometry(f"+{x+d}+{y}"))
+
+    def get_pet_stage(self, lv):
+        if lv < 5:
+            return 0
+        elif lv < 10:
+            return 1
+        elif lv < 15:
+            return 2
+        return 3
 
     def get_pet_display_name(self, prof, pid):
         if not pid or pid not in prof["pets"]:
             return "Chưa có"
-        lv = prof["pets"][pid]["lv"]
-        stage = 0 if lv < 4 else (1 if lv < 8 else 2)
-        return f"{PET_SPECIES[pid]['stages'][stage]} (Lv.{lv})"
+        pinfo = prof["pets"][pid]
+        lv = pinfo["lv"]
+        stars = pinfo.get("stars", 0)
+        stage = self.get_pet_stage(lv)
+        star_txt = f" {'⭐'*stars}" if stars > 0 else ""
+        return f"{PET_SPECIES[pid]['stages'][stage]} (Lv.{lv}{star_txt})"
+
+    def get_pet_power_mult(self, prof, pid):
+        if not pid or pid not in prof["pets"]:
+            return 1.0
+        stars = prof["pets"][pid].get("stars", 0)
+        collar_bonus = PET_COLLARS[prof.get("pet_collar_lv", 0)]["bonus"]
+        return (1.0 + stars * 0.25) * collar_bonus
 
     def setup_ui(self):
         top_frame = tk.Frame(self.root, bg="#181825", pady=6, padx=10)
@@ -194,15 +429,91 @@ class NumberRPGv10:
         main_container = tk.Frame(self.root, bg="#11111b", padx=10, pady=8)
         main_container.pack(fill="both", expand=True)
 
-        left_panel = tk.Frame(main_container, bg="#181825", width=330)
+        left_panel = tk.Frame(main_container, bg="#181825", width=360)
         left_panel.pack(side="left", fill="y", padx=(0, 8))
         left_panel.pack_propagate(False)
 
         self.left_nb = ttk.Notebook(left_panel)
         self.left_nb.pack(fill="both", expand=True, padx=4, pady=4)
 
+        # TAB 1: SOLO BOSS
+        tab_solo = tk.Frame(self.left_nb, bg="#181825", padx=6, pady=6)
+        self.left_nb.add(tab_solo, text="⚔️ Chiến Đấu")
+
+        el_frame = tk.Frame(tab_solo, bg="#1e1e2e", padx=5, pady=4)
+        el_frame.pack(fill="x", pady=(0, 4))
+        tk.Label(el_frame, text="🔮 Hệ Vũ Khí:", font=("Arial", 8, "bold"), bg="#1e1e2e", fg="#89b4fa").pack(side="left")
+        self.el_var = tk.StringVar(value=self.player["weapon_el"])
+        el_combo = ttk.Combobox(el_frame, textvariable=self.el_var, values=ELEMENTS, state="readonly", width=9, font=("Arial", 8, "bold"))
+        el_combo.pack(side="right")
+        el_combo.bind("<<ComboboxSelected>>", self.change_weapon_element)
+
+        self.boss_var = tk.StringVar()
+        self.boss_combo = ttk.Combobox(tab_solo, textvariable=self.boss_var, values=[f"{b['name']} [{b['el']}]" for b in BOSS_DATA], state="readonly", font=("Arial", 8, "bold"))
+        self.boss_combo.current(0)
+        self.boss_combo.pack(fill="x", pady=3)
+        self.boss_combo.bind("<<ComboboxSelected>>", self.on_boss_select)
+
+        self.boss_info_lbl = tk.Label(tab_solo, text="", font=("Consolas", 8), bg="#1e1e2e", fg="#cdd6f4", justify="left", wraplength=325, padx=5, pady=4)
+        self.boss_info_lbl.pack(fill="x", pady=2)
+
+        tk.Button(tab_solo, text="⚔️ KHIÊU CHIẾN BOSS (SOLO)", font=("Arial", 8, "bold"), bg="#d20f39", fg="white", bd=0, pady=5, cursor="hand2", command=self.start_pve).pack(fill="x", pady=2)
+        self.tower_btn = tk.Button(tab_solo, text="", font=("Arial", 8, "bold"), bg="#df8e1d", fg="#11111b", bd=0, pady=5, cursor="hand2", command=self.start_tower)
+        self.tower_btn.pack(fill="x", pady=2)
+        tk.Button(tab_solo, text="🤖 Đấu Trí Bot AI (Cược x2)", font=("Arial", 8, "bold"), bg="#fe640b", fg="white", bd=0, pady=5, cursor="hand2", command=self.start_pva).pack(fill="x", pady=2)
+        tk.Button(tab_solo, text="🏬 SIÊU THỊ ĐA VŨ TRỤ & LÒ RÈN", font=("Arial", 9, "bold"), bg="#a6e3a1", fg="#11111b", bd=0, pady=7, cursor="hand2", command=self.open_super_shop).pack(fill="x", side="bottom", pady=2)
+
+        # TAB 2: THÁNH ĐƯỜNG CHỨC NGHIỆP, KỸ NĂNG & 6 Ô TRANG BỊ
+        tab_class = tk.Frame(self.left_nb, bg="#181825", padx=6, pady=6)
+        self.left_nb.add(tab_class, text="🏛️ Chức & Đồ")
+
+        self.class_card = tk.Label(tab_class, text="", font=("Consolas", 8), bg="#1e1e2e", fg="#f9e2af", justify="left", wraplength=325, padx=6, pady=5)
+        self.class_card.pack(fill="x", pady=(0, 5))
+
+        c_btn_row = tk.Frame(tab_class, bg="#181825")
+        c_btn_row.pack(fill="x", pady=2)
+        tk.Button(c_btn_row, text="🏛️ Đổi Hệ Phái (6 Nghề)", font=("Arial", 8, "bold"), bg="#cba6f7", fg="#11111b", bd=0, pady=5, cursor="hand2", command=self.open_class_hall).pack(side="left", fill="x", expand=True, padx=(0, 2))
+        tk.Button(c_btn_row, text="🌳 Cây Kỹ Năng", font=("Arial", 8, "bold"), bg="#89b4fa", fg="#11111b", bd=0, pady=5, cursor="hand2", command=self.open_skill_tree).pack(side="right", fill="x", expand=True, padx=(2, 0))
+
+        tk.Button(tab_class, text="🛡️ KHO 6 Ô TRANG BỊ & ĐỘT PHÁ PHẨM CHẤT", font=("Arial", 8, "bold"), bg="#fab387", fg="#11111b", bd=0, pady=6, cursor="hand2", command=self.open_gear_window).pack(fill="x", pady=4)
+
+        self.stats_summary_lbl = tk.Label(tab_class, text="", font=("Consolas", 8), bg="#1e1e2e", fg="#a6e3a1", justify="left", wraplength=325, padx=6, pady=6)
+        self.stats_summary_lbl.pack(fill="both", expand=True, pady=(4, 0))
+
+        # TAB 3: THÚ CƯNG 2.0
+        tab_pet = tk.Frame(self.left_nb, bg="#181825", padx=6, pady=6)
+        self.left_nb.add(tab_pet, text="🐾 Thần Thú")
+
+        self.pet_card = tk.Label(tab_pet, text="", font=("Consolas", 8), bg="#1e1e2e", fg="#f5c2e7", justify="left", wraplength=325, padx=5, pady=4)
+        self.pet_card.pack(fill="x", pady=(0, 4))
+
+        pet_list_frame = tk.Frame(tab_pet, bg="#181825")
+        pet_list_frame.pack(fill="both", expand=True)
+
+        pet_canvas = tk.Canvas(pet_list_frame, bg="#181825", highlightthickness=0, height=210)
+        pet_scroll = ttk.Scrollbar(pet_list_frame, orient="vertical", command=pet_canvas.yview)
+        self.pet_inner = tk.Frame(pet_canvas, bg="#181825")
+
+        self.pet_inner.bind("<Configure>", lambda e: pet_canvas.configure(scrollregion=pet_canvas.bbox("all")))
+        pet_canvas.create_window((0, 0), window=self.pet_inner, anchor="nw", width=320)
+        pet_canvas.configure(yscrollcommand=pet_scroll.set)
+
+        pet_canvas.pack(side="left", fill="both", expand=True)
+        pet_scroll.pack(side="right", fill="y")
+
+        pet_act_row1 = tk.Frame(tab_pet, bg="#181825")
+        pet_act_row1.pack(fill="x", pady=(4, 2))
+        tk.Button(pet_act_row1, text="🍖 Cho Ăn (+1 Lv)", font=("Arial", 8, "bold"), bg="#fab387", fg="#11111b", bd=0, pady=4, cursor="hand2", command=lambda: self.feed_pet(False)).pack(side="left", fill="x", expand=True, padx=(0, 2))
+        tk.Button(pet_act_row1, text="🥩 Thức Ăn VIP (+3 Lv)", font=("Arial", 8, "bold"), bg="#f9e2af", fg="#11111b", bd=0, pady=4, cursor="hand2", command=lambda: self.feed_pet(True)).pack(side="right", fill="x", expand=True, padx=(2, 0))
+
+        pet_act_row2 = tk.Frame(tab_pet, bg="#181825")
+        pet_act_row2.pack(fill="x", pady=2)
+        tk.Button(pet_act_row2, text="⭐ Đột Phá Sao", font=("Arial", 8, "bold"), bg="#cba6f7", fg="#11111b", bd=0, pady=4, cursor="hand2", command=self.star_up_pet).pack(side="left", fill="x", expand=True, padx=(0, 2))
+        tk.Button(pet_act_row2, text="🧭 Thám Hiểm AFK", font=("Arial", 8, "bold"), bg="#89b4fa", fg="#11111b", bd=0, pady=4, cursor="hand2", command=self.open_pet_expedition).pack(side="right", fill="x", expand=True, padx=(2, 0))
+
+        # TAB 4: PVP & TỔ ĐỘI
         tab_pvp = tk.Frame(self.left_nb, bg="#181825", padx=6, pady=6)
-        self.left_nb.add(tab_pvp, text="👥 PvP & Đội")
+        self.left_nb.add(tab_pvp, text="👥 PvP")
 
         p_count_frame = tk.Frame(tab_pvp, bg="#1e1e2e", padx=6, pady=4)
         p_count_frame.pack(fill="x", pady=(0, 5))
@@ -222,58 +533,19 @@ class NumberRPGv10:
         tk.Button(sab_frame, text="🌀 Đảo Ngược Gợi Ý (30 Xu)", font=("Arial", 8, "bold"), bg="#313244", fg="white", bd=0, pady=3, cursor="hand2", command=lambda: self.use_pvp_card("reverse")).pack(fill="x", pady=2)
         tk.Button(sab_frame, text="🔭 Soi Phạm Vi Bí Mật (40 Xu)", font=("Arial", 8, "bold"), bg="#313244", fg="#94e2d5", bd=0, pady=3, cursor="hand2", command=lambda: self.use_pvp_card("scan")).pack(fill="x", pady=2)
 
-        tab_solo = tk.Frame(self.left_nb, bg="#181825", padx=6, pady=6)
-        self.left_nb.add(tab_solo, text="⚔️ Solo Boss")
-
-        el_frame = tk.Frame(tab_solo, bg="#1e1e2e", padx=5, pady=4)
-        el_frame.pack(fill="x", pady=(0, 4))
-        tk.Label(el_frame, text="🔮 Hệ Vũ Khí:", font=("Arial", 8, "bold"), bg="#1e1e2e", fg="#89b4fa").pack(side="left")
-        self.el_var = tk.StringVar(value=self.player["weapon_el"])
-        el_combo = ttk.Combobox(el_frame, textvariable=self.el_var, values=ELEMENTS, state="readonly", width=9, font=("Arial", 8, "bold"))
-        el_combo.pack(side="right")
-        el_combo.bind("<<ComboboxSelected>>", self.change_weapon_element)
-
-        self.boss_var = tk.StringVar()
-        self.boss_combo = ttk.Combobox(tab_solo, textvariable=self.boss_var, values=[f"{b['name']} [{b['el']}]" for b in BOSS_DATA], state="readonly", font=("Arial", 8, "bold"))
-        self.boss_combo.current(0)
-        self.boss_combo.pack(fill="x", pady=3)
-        self.boss_combo.bind("<<ComboboxSelected>>", self.on_boss_select)
-
-        self.boss_info_lbl = tk.Label(tab_solo, text="", font=("Consolas", 8), bg="#1e1e2e", fg="#cdd6f4", justify="left", wraplength=295, padx=5, pady=4)
-        self.boss_info_lbl.pack(fill="x", pady=2)
-
-        tk.Button(tab_solo, text="⚔️ KHIÊU CHIẾN BOSS (SOLO)", font=("Arial", 8, "bold"), bg="#d20f39", fg="white", bd=0, pady=5, cursor="hand2", command=self.start_pve).pack(fill="x", pady=2)
-        self.tower_btn = tk.Button(tab_solo, text="", font=("Arial", 8, "bold"), bg="#df8e1d", fg="#11111b", bd=0, pady=5, cursor="hand2", command=self.start_tower)
-        self.tower_btn.pack(fill="x", pady=2)
-        tk.Button(tab_solo, text="🤖 Đấu Trí Bot AI (Cược x2)", font=("Arial", 8, "bold"), bg="#fe640b", fg="white", bd=0, pady=5, cursor="hand2", command=self.start_pva).pack(fill="x", pady=2)
-        tk.Button(tab_solo, text="🛒 SIÊU SHOP, LÒ RÈN & GACHA", font=("Arial", 9, "bold"), bg="#a6e3a1", fg="#11111b", bd=0, pady=6, cursor="hand2", command=self.open_super_shop).pack(fill="x", side="bottom", pady=2)
-
-        tab_pet = tk.Frame(self.left_nb, bg="#181825", padx=6, pady=6)
-        self.left_nb.add(tab_pet, text="🐾 Thú Cưng")
-
-        self.pet_card = tk.Label(tab_pet, text="", font=("Consolas", 8), bg="#1e1e2e", fg="#f5c2e7", justify="left", wraplength=295, padx=5, pady=4)
-        self.pet_card.pack(fill="x", pady=(0, 4))
-
-        for pid, pdata in PET_SPECIES.items():
-            f = tk.Frame(tab_pet, bg="#1e1e2e", padx=4, pady=3)
-            f.pack(fill="x", pady=2)
-            tk.Label(f, text=f"{pdata['stages'][1]} ({pdata['cost']} Xu)", font=("Arial", 8, "bold"), bg="#1e1e2e", fg="white").pack(side="left")
-            tk.Button(f, text="Chọn/Mua", font=("Arial", 8, "bold"), bg="#313244", fg="#a6e3a1", bd=0, padx=5, cursor="hand2", command=lambda p=pid: self.buy_or_equip_pet(p)).pack(side="right")
-
-        tk.Button(tab_pet, text="🍖 CHO PET ĂN (+1 Cấp | 1 Thức Ăn)", font=("Arial", 8, "bold"), bg="#fab387", fg="#11111b", bd=0, pady=5, cursor="hand2", command=self.feed_pet).pack(fill="x", pady=(5, 2))
-        tk.Button(tab_pet, text="🛒 Mua Thức Ăn Pet (40 Xu)", font=("Arial", 8, "bold"), bg="#313244", fg="white", bd=0, pady=4, cursor="hand2", command=self.buy_pet_food).pack(fill="x", pady=2)
-
+        # TAB 5: NGHỀ & CHUYỂN SINH
         tab_life = tk.Frame(self.left_nb, bg="#181825", padx=6, pady=6)
-        self.left_nb.add(tab_life, text="⛏️ Nghề & CS")
+        self.left_nb.add(tab_life, text="⛏️ Nghề")
 
         tk.Label(tab_life, text="⛏️ KHU MỎ KHỞI NGHIỆP (TỪ 0 XU)", font=("Arial", 8, "bold"), bg="#181825", fg="#94e2d5").pack(anchor="w")
-        tk.Button(tab_life, text="⛏️ ĐÀO QUẶNG KIẾM XU & ĐÁ QUÝ", font=("Arial", 8, "bold"), bg="#04a5e5", fg="white", bd=0, pady=6, cursor="hand2", command=self.mine_resources).pack(fill="x", pady=3)
+        tk.Button(tab_life, text="⛏️ ĐÀO QUẶNG (XU, ĐÁ QUÝ, ĐÁ RÈN)", font=("Arial", 8, "bold"), bg="#04a5e5", fg="white", bd=0, pady=6, cursor="hand2", command=self.mine_resources).pack(fill="x", pady=3)
         tk.Button(tab_life, text="💎 Bán 1 Đá Quý lấy +60 Xu", font=("Arial", 8, "bold"), bg="#313244", fg="#94e2d5", bd=0, pady=5, cursor="hand2", command=self.sell_gem).pack(fill="x", pady=2)
 
         tk.Label(tab_life, text="📜 NHIỆM VỤ & CHUYỂN SINH", font=("Arial", 8, "bold"), bg="#181825", fg="#cba6f7").pack(anchor="w", pady=(8, 2))
         tk.Button(tab_life, text="📜 Bảng Nhiệm Vụ Nhận Thưởng", font=("Arial", 8, "bold"), bg="#1e66f5", fg="white", bd=0, pady=5, cursor="hand2", command=self.open_quests).pack(fill="x", pady=2)
-        tk.Button(tab_life, text="♻️ CHUYỂN SINH (Nhân đôi sức mạnh)", font=("Arial", 8, "bold"), bg="#cba6f7", fg="#11111b", bd=0, pady=6, cursor="hand2", command=self.do_rebirth).pack(fill="x", pady=3)
+        tk.Button(tab_life, text="♻️ CHUYỂN SINH (+100% Sức mạnh & +3 SP)", font=("Arial", 8, "bold"), bg="#cba6f7", fg="#11111b", bd=0, pady=6, cursor="hand2", command=self.do_rebirth).pack(fill="x", pady=3)
 
+        # RIGHT PANEL
         right_panel = tk.Frame(main_container, bg="#11111b")
         right_panel.pack(side="right", fill="both", expand=True)
 
@@ -286,16 +558,19 @@ class NumberRPGv10:
         self.turn_label = tk.Label(ctrl_frame, text="Nhập số:", font=("Arial", 9, "bold"), bg="#1e1e2e", fg="#89b4fa")
         self.turn_label.pack(side="left", padx=4)
 
-        self.guess_entry = tk.Entry(ctrl_frame, font=("Arial", 13, "bold"), width=9, justify="center", bg="#313244", fg="white", insertbackground="white", bd=0)
+        self.guess_entry = tk.Entry(ctrl_frame, font=("Arial", 13, "bold"), width=8, justify="center", bg="#313244", fg="white", insertbackground="white", bd=0)
         self.guess_entry.pack(side="left", padx=5, ipady=3)
         self.guess_entry.bind("<Return>", lambda e: self.process_guess())
 
-        tk.Button(ctrl_frame, text="🎯 ĐÁNH / ĐOÁN", font=("Arial", 9, "bold"), bg="#fab387", fg="#11111b", padx=10, pady=5, bd=0, cursor="hand2", command=self.process_guess).pack(side="left", padx=3)
+        tk.Button(ctrl_frame, text="🎯 ĐÁNH", font=("Arial", 9, "bold"), bg="#fab387", fg="#11111b", padx=9, pady=5, bd=0, cursor="hand2", command=self.process_guess).pack(side="left", padx=2)
 
-        self.rage_btn = tk.Button(ctrl_frame, text="⚡ NỘ:0%", font=("Arial", 8, "bold"), bg="#45475a", fg="#cdd6f4", padx=7, pady=5, bd=0, cursor="hand2", command=self.use_rage_skill)
+        self.rage_btn = tk.Button(ctrl_frame, text="⚡ NỘ:0%", font=("Arial", 8, "bold"), bg="#45475a", fg="#cdd6f4", padx=6, pady=5, bd=0, cursor="hand2", command=self.use_rage_skill)
         self.rage_btn.pack(side="left", padx=2)
 
-        self.pet_skill_btn = tk.Button(ctrl_frame, text="🐾 PET", font=("Arial", 8, "bold"), bg="#45475a", fg="#cdd6f4", padx=7, pady=5, bd=0, cursor="hand2", command=self.use_pet_active)
+        self.class_skill_btn = tk.Button(ctrl_frame, text="🏛️ NGHỀ", font=("Arial", 8, "bold"), bg="#45475a", fg="#cdd6f4", padx=6, pady=5, bd=0, cursor="hand2", command=self.use_class_skill)
+        self.class_skill_btn.pack(side="left", padx=2)
+
+        self.pet_skill_btn = tk.Button(ctrl_frame, text="🐾 PET", font=("Arial", 8, "bold"), bg="#45475a", fg="#cdd6f4", padx=6, pady=5, bd=0, cursor="hand2", command=self.use_pet_active)
         self.pet_skill_btn.pack(side="left", padx=2)
 
         self.combo_lbl = tk.Label(ctrl_frame, text="🔥x0", font=("Consolas", 9, "bold"), bg="#1e1e2e", fg="#f9e2af")
@@ -315,6 +590,217 @@ class NumberRPGv10:
         self.log_text.tag_config("crit", foreground="#f5c2e7", font=("Consolas", 9, "bold"))
         self.log_text.tag_config("pet", foreground="#94e2d5", font=("Consolas", 9, "bold"))
         self.log_text.tag_config("pvp", foreground="#cba6f7", font=("Consolas", 9, "bold"))
+
+    # ================= THÁNH ĐƯỜNG CHUYỂN CHỨC & CÂY KỸ NĂNG =================
+    def open_class_hall(self):
+        win = tk.Toplevel(self.root)
+        win.title("🏛️ Thánh Đường Chuyển Chức (6 Hệ Phái)")
+        win.geometry("540x460")
+        win.configure(bg="#181825")
+        win.resizable(False, False)
+
+        cur_c = self.player.get("player_class", "none")
+        tk.Label(win, text=f"🏛️ HỆ PHÁI HIỆN TẠI: {CLASS_DATA[cur_c]['name']}", font=("Arial", 10, "bold"), bg="#181825", fg="#f9e2af", pady=8).pack()
+        tk.Label(win, text="Chọn 1 trong 6 Hệ Phái chuyên biệt (Lần đầu miễn phí, đổi nghề sau tốn 200 Xu).", font=("Arial", 8), bg="#181825", fg="#cdd6f4").pack(pady=(0, 6))
+
+        for cid, cdata in CLASS_DATA.items():
+            if cid == "none":
+                continue
+            card = tk.Frame(win, bg="#1e1e2e", padx=8, pady=5)
+            card.pack(fill="x", padx=12, pady=3)
+
+            left_info = tk.Frame(card, bg="#1e1e2e")
+            left_info.pack(side="left", fill="x", expand=True)
+            tk.Label(left_info, text=cdata["name"], font=("Arial", 9, "bold"), bg="#1e1e2e", fg="#cba6f7", anchor="w").pack(fill="x")
+            tk.Label(left_info, text=f"• Nội tại: {cdata['passive']}", font=("Arial", 8), bg="#1e1e2e", fg="#cdd6f4", anchor="w").pack(fill="x")
+            tk.Label(left_info, text=f"• Tuyệt kỹ [{cdata['skill_name']}]: {cdata['skill_desc']}", font=("Arial", 8), bg="#1e1e2e", fg="#94e2d5", anchor="w").pack(fill="x")
+
+            def select_cls(chosen=cid):
+                if chosen == self.player.get("player_class"):
+                    return
+                cost = 0 if self.player.get("player_class", "none") == "none" else 200
+                if self.player["coins"] < cost:
+                    messagebox.showwarning("Thiếu Xu", f"Cần {cost} Xu để chuyển đổi hệ phái!", parent=win)
+                    return
+                self.player["coins"] -= cost
+                self.player["player_class"] = chosen
+                self.save_database()
+                self.refresh_all_ui()
+                self.log(f"🏛️ THỨC TỈNH THÀNH CÔNG! Bạn đã trở thành {CLASS_DATA[chosen]['name']}!", "gold")
+                win.destroy()
+
+            btn_txt = "Đang chọn" if cid == cur_c else ("Thức Tỉnh (0 Xu)" if cur_c == "none" else "Chuyển (200 Xu)")
+            btn_bg = "#a6e3a1" if cid == cur_c else "#89b4fa"
+            tk.Button(card, text=btn_txt, font=("Arial", 8, "bold"), bg=btn_bg, fg="#11111b", bd=0, padx=8, pady=6, cursor="hand2", command=select_cls).pack(side="right", padx=(6, 0))
+
+    def open_skill_tree(self):
+        win = tk.Toplevel(self.root)
+        win.title("🌳 Cây Kỹ Năng Thiên Phú")
+        win.geometry("540x480")
+        win.configure(bg="#181825")
+        win.resizable(False, False)
+
+        sp = self.player.get("skill_points", 0)
+        sp_lbl = tk.Label(win, text=f"🌳 ĐIỂM KỸ NĂNG HIỆN CÓ: {sp} SP  (Nhận +1 SP khi hạ Boss, +3 SP khi Chuyển Sinh)", font=("Arial", 9, "bold"), bg="#181825", fg="#f9e2af", pady=8)
+        sp_lbl.pack()
+
+        for skid, sdata in SKILL_TREE_NODES.items():
+            cur_lv = self.player["skills"].get(skid, 0)
+            row = tk.Frame(win, bg="#1e1e2e", padx=8, pady=4)
+            row.pack(fill="x", padx=12, pady=2)
+
+            tk.Label(row, text=f"[{sdata['branch']}] {sdata['name']} (Lv.{cur_lv}/{sdata['max_lv']})", font=("Arial", 8, "bold"), bg="#1e1e2e", fg="#89b4fa", width=34, anchor="w").pack(side="left")
+            tk.Label(row, text=sdata["desc"], font=("Arial", 8), bg="#1e1e2e", fg="#cdd6f4", anchor="w").pack(side="left", fill="x", expand=True)
+
+            def add_sp(node_id=skid):
+                if self.player.get("skill_points", 0) < 1:
+                    messagebox.showwarning("Hết điểm SP", "Hãy tiêu diệt Boss hoặc Chuyển Sinh để nhận thêm SP!", parent=win)
+                    return
+                if self.player["skills"][node_id] >= SKILL_TREE_NODES[node_id]["max_lv"]:
+                    return
+                self.player["skill_points"] -= 1
+                self.player["skills"][node_id] += 1
+                self.save_database()
+                self.refresh_all_ui()
+                win.destroy()
+                self.open_skill_tree()
+
+            if cur_lv < sdata["max_lv"]:
+                tk.Button(row, text="+1 SP", font=("Arial", 8, "bold"), bg="#a6e3a1", fg="#11111b", bd=0, padx=7, pady=2, cursor="hand2", command=add_sp).pack(side="right")
+            else:
+                tk.Label(row, text="MAX", font=("Arial", 8, "bold"), bg="#1e1e2e", fg="#f9e2af").pack(side="right")
+
+    def open_gear_window(self):
+        win = tk.Toplevel(self.root)
+        win.title("🛡️ Kho 6 Ô Trang Bị & Đột Phá Phẩm Chất")
+        win.geometry("560x440")
+        win.configure(bg="#181825")
+        win.resizable(False, False)
+
+        tk.Label(win, text=f"🛡️ TRANG BỊ CỦA {self.active_user.upper()}  |  💰 {self.player['coins']} Xu  |  🪨 {self.player.get('forge_stones', 0)} Đá Rèn", font=("Consolas", 9, "bold"), bg="#181825", fg="#f9e2af", pady=8).pack()
+
+        for slot, sdata in GEAR_SLOTS.items():
+            g = self.player["gear"][slot]
+            tier_info = GEAR_TIERS[g["tier"]]
+            val = self.get_gear_stat(self.player, slot)
+
+            card = tk.Frame(win, bg="#1e1e2e", padx=8, pady=6)
+            card.pack(fill="x", padx=12, pady=3)
+
+            tk.Label(card, text=f"{sdata['name']} [{tier_info['name']}] Lv.{g['lv']}", font=("Arial", 9, "bold"), bg="#1e1e2e", fg=tier_info["color"], width=28, anchor="w").pack(side="left")
+            tk.Label(card, text=f"+{val} {sdata['stat_name']}", font=("Consolas", 8, "bold"), bg="#1e1e2e", fg="#a6e3a1", width=18, anchor="w").pack(side="left")
+
+            lv_cost = g["lv"] * 90
+
+            def up_lv(sl=slot, c=lv_cost):
+                if self.player["coins"] < c:
+                    messagebox.showwarning("Thiếu Xu", f"Cần {c} Xu để cường hóa!", parent=win)
+                    return
+                self.player["coins"] -= c
+                self.player["gear"][sl]["lv"] += 1
+                self.save_database()
+                self.refresh_all_ui()
+                win.destroy()
+                self.open_gear_window()
+
+            tk.Button(card, text=f"Cường hóa ({lv_cost} Xu)", font=("Arial", 8, "bold"), bg="#313244", fg="white", bd=0, padx=6, pady=3, cursor="hand2", command=up_lv).pack(side="right", padx=2)
+
+            if g["tier"] < len(GEAR_TIERS) - 1:
+                stone_cost = (g["tier"] + 1) * 2
+
+                def up_tier(sl=slot, sc=stone_cost):
+                    if self.player.get("forge_stones", 0) < sc:
+                        messagebox.showwarning("Thiếu Đá Rèn", f"Đột phá phẩm chất cần {sc} 🪨 Đá Rèn (Kiếm từ Đào Mỏ, Đánh Boss hoặc Siêu Thị)!", parent=win)
+                        return
+                    self.player["forge_stones"] -= sc
+                    self.player["gear"][sl]["tier"] += 1
+                    self.save_database()
+                    self.refresh_all_ui()
+                    self.log(f"✨ Đột phá {GEAR_SLOTS[sl]['name']} lên phẩm chất [{GEAR_TIERS[self.player['gear'][sl]['tier']]['name']}]!", "gold")
+                    win.destroy()
+                    self.open_gear_window()
+
+                tk.Button(card, text=f"Đột phá ({stone_cost} 🪨)", font=("Arial", 8, "bold"), bg="#fab387", fg="#11111b", bd=0, padx=6, pady=3, cursor="hand2", command=up_tier).pack(side="right", padx=2)
+            else:
+                tk.Label(card, text="👑 THẦN THOẠI", font=("Arial", 8, "bold"), bg="#1e1e2e", fg="#f9e2af").pack(side="right", padx=4)
+
+    def use_class_skill(self):
+        if self.mode not in ("pve", "tower"):
+            return
+        if self.class_cd > 0:
+            messagebox.showinfo("Hồi chiêu Hệ Phái", f"Tuyệt kỹ Hệ Phái cần {self.class_cd} lượt nữa!")
+            return
+
+        pclass = self.player.get("player_class", "none")
+        st = self.get_total_stats(self.player)
+        self.class_cd = 4
+
+        if pclass == "none":
+            self.player_hp = min(self.player_max_hp, self.player_hp + 20)
+            self.rage = min(100, self.rage + 15)
+            self.log("🌱 [Tụ Lực Cơ Bản] Hồi 20 HP & +15% Nộ khí!", "info")
+        elif pclass == "sword_saint":
+            dmg = int(st["atk"] * 2.2)
+            self.boss_hp = max(1, self.boss_hp - dmg)
+            self.combo = max(2, self.combo * 2)
+            self.shake_window()
+            self.log(f"⚔️ [Vạn Kiếm Quy Tông] Chém {dmg} ST chuẩn & nhân đôi Combo lên x{self.combo}!", "gold")
+        elif pclass == "archmage":
+            span = max(3, int(self.max_num * 0.2))
+            self.rage = min(100, self.rage + 25)
+            self.log(f"🔮 [Ma Trận Không Gian] Thu hẹp vùng số về [{max(1, self.secret_number - span)} - {min(self.max_num, self.secret_number + span)}] & +25% Nộ!", "info")
+        elif pclass == "assassin":
+            dmg = int(st["atk"] * 2.5)
+            self.boss_hp = max(1, self.boss_hp - dmg)
+            steal = 50 * (1 + self.player["rebirth"])
+            self.player["coins"] += steal
+            self.save_database()
+            self.log(f"🗡️ [Ảnh Phân Thân] Chí mạng kép gây {dmg} ST & cướp ngay +{steal} Xu!", "crit")
+        elif pclass == "paladin":
+            self.has_shield = True
+            self.phase_lock = None
+            heal = int(self.player_max_hp * 0.4)
+            self.player_hp = min(self.player_max_hp, self.player_hp + heal)
+            self.log(f"🛡️ [Thánh Khiên Bất Tử] Tạo Khiên, phá khóa Phase & hồi +{heal} HP!", "success")
+        elif pclass == "oracle":
+            digits_sum = sum(int(d) for d in str(self.secret_number))
+            parity = "SỐ CHẴN" if self.secret_number % 2 == 0 else "SỐ LẺ"
+            span = max(2, self.max_num // 12)
+            self.log(f"👁️ [Thiên Cơ] Số bí mật là {parity}, tổng các chữ số = {digits_sum}, nằm trong [{max(1, self.secret_number - span)} - {min(self.max_num, self.secret_number + span)}]!", "gold")
+        elif pclass == "berserker":
+            sac = int(self.player_hp * 0.2)
+            self.player_hp = max(1, self.player_hp - sac)
+            dmg = int(st["atk"] * 3.0)
+            self.boss_hp = max(1, self.boss_hp - dmg)
+            self.rage = min(100, self.rage + 50)
+            self.shake_window()
+            self.log(f"🪓 [Huyết Chiến Cuồng Bạo] Tế {sac} HP giáng đòn {dmg} ST & nhận +50% Nộ!", "danger")
+
+        self.update_hp_bars()
+        self.update_top_bar()
+
+    def render_pet_list(self):
+        for w in self.pet_inner.winfo_children():
+            w.destroy()
+        rarity_colors = {"R": "#a6e3a1", "SR": "#89b4fa", "SSR": "#cba6f7", "UR": "#f9e2af"}
+        for pid, pdata in PET_SPECIES.items():
+            f = tk.Frame(self.pet_inner, bg="#1e1e2e", padx=5, pady=3)
+            f.pack(fill="x", pady=2)
+            owned = pid in self.player["pets"]
+            r_col = rarity_colors.get(pdata["rarity"], "white")
+            title = f"[{pdata['rarity']}] {pdata['stages'][0]}"
+            if owned:
+                lv = self.player["pets"][pid]["lv"]
+                stars = self.player["pets"][pid].get("stars", 0)
+                title = f"[{pdata['rarity']}] {pdata['stages'][self.get_pet_stage(lv)]} (Lv.{lv}{'⭐'*stars})"
+            tk.Label(f, text=title, font=("Arial", 8, "bold"), bg="#1e1e2e", fg=r_col).pack(side="left")
+
+            btn_txt = "Trang bị" if owned else f"{pdata['cost']} Xu"
+            btn_bg = "#313244" if self.player["equipped_pet"] != pid else "#a6e3a1"
+            btn_fg = "#a6e3a1" if self.player["equipped_pet"] != pid else "#11111b"
+            if self.player["equipped_pet"] == pid:
+                btn_txt = "Đang dùng"
+            tk.Button(f, text=btn_txt, font=("Arial", 7, "bold"), bg=btn_bg, fg=btn_fg, bd=0, padx=5, pady=2, cursor="hand2", command=lambda p=pid: self.buy_or_equip_pet(p)).pack(side="right")
 
     def switch_profile(self, event):
         if self.mode:
@@ -342,12 +828,12 @@ class NumberRPGv10:
         self.profile_var.set(name)
         self.el_var.set(self.player["weapon_el"])
         self.refresh_all_ui()
-        self.log(f"🎉 Đã tạo hồ sơ mới '{name}' với 0 Xu khởi nghiệp!", "gold")
+        self.log(f"🎉 Đã tạo hồ sơ mới '{name}' với 0 Xu & 2 Điểm Kỹ Năng khởi nghiệp!", "gold")
 
     def open_leaderboard(self):
         win = tk.Toplevel(self.root)
         win.title("🏆 Bảng Xếp Hạng Đa Người Chơi")
-        win.geometry("480x310")
+        win.geometry("540x330")
         win.configure(bg="#181825")
         win.resizable(False, False)
 
@@ -358,13 +844,15 @@ class NumberRPGv10:
             row = tk.Frame(win, bg="#1e1e2e", padx=8, pady=5)
             row.pack(fill="x", padx=12, pady=3)
             medal = "🥇" if idx == 1 else ("🥈" if idx == 2 else ("🥉" if idx == 3 else f"#{idx}"))
-            info = f"{medal} {p['name']} (CS.{p['rebirth']}) | 💰 {p['coins']} Xu | ⚔️ Thắng PvP: {p['pvp_wins']} | 🗼 Tháp: {p['max_tower']}"
+            cname = CLASS_DATA[p.get("player_class", "none")]["name"]
+            info = f"{medal} {p['name']} [{cname}] (CS.{p['rebirth']}) | 💰 {p['coins']} Xu | 🗼 Tháp: {p['max_tower']}"
             tk.Label(row, text=info, font=("Consolas", 8, "bold"), bg="#1e1e2e", fg="white").pack(anchor="w")
 
     def refresh_all_ui(self):
         self.update_top_bar()
         self.update_hp_bars()
         self.on_boss_select(None)
+        self.render_pet_list()
 
     def change_weapon_element(self, event):
         self.player["weapon_el"] = self.el_var.get()
@@ -390,22 +878,51 @@ class NumberRPGv10:
         pet_txt = self.get_pet_display_name(self.player, self.player["equipped_pet"])
         rb = f"♻️CS.{self.player['rebirth']}|" if self.player["rebirth"] > 0 else ""
         self.top_bar.config(
-            text=f"{rb}💰{self.player['coins']} Xu | 💎{self.player['gems']} | 🍖{self.player['pet_food']} | 🗡️Lv.{self.player['weapon_lv']} | 🛡️Lv.{self.player['armor_lv']} | 🐾{pet_txt}"
+            text=f"{rb}💰{self.player['coins']} | 💎{self.player['gems']} | 🪨{self.player.get('forge_stones', 0)} | 🧩{self.player['pet_shards']} | 🎟️{self.player['gacha_tickets']} | 🐾{pet_txt}"
         )
         self.combo_lbl.config(text=f"🔥x{self.combo}")
         self.tower_btn.config(text=f"🗼 LEO THÁP TẦNG {self.player['tower_floor']} (Max: {self.player['max_tower']})")
 
+        # Cập nhật thẻ Chức Nghiệp & Chỉ số tổng hợp
+        cur_c = self.player.get("player_class", "none")
+        cdata = CLASS_DATA[cur_c]
+        st = self.get_total_stats(self.player)
+        self.class_card.config(
+            text=f"Hệ phái: {cdata['name']}  |  Điểm SP: {self.player.get('skill_points', 0)}\n"
+                 f"• Nội tại: {cdata['passive']}\n"
+                 f"• Tuyệt kỹ: {cdata['skill_name']}"
+        )
+        self.stats_summary_lbl.config(
+            text=f"📊 CHỈ SỐ CHIẾN ĐẤU TỔNG HỢP:\n"
+                 f"• Máu Tối Đa: {st['max_hp']} HP  |  Giáp Giảm ST: -{st['armor']}\n"
+                 f"• Công Kích Cơ Bản: {st['atk']} ST\n"
+                 f"• Chí Mạng: {st['crit_rate']}%  |  Né Đòn: {st['dodge_rate']}%\n"
+                 f"• Cộng Hưởng Dây Chuyền: +{st['amulet_bonus']}% Xu & Nộ"
+        )
+
         ep = self.player["equipped_pet"]
+        collar = PET_COLLARS[self.player.get("pet_collar_lv", 0)]
         if ep and ep in self.player["pets"]:
             pdata = PET_SPECIES[ep]
-            self.pet_card.config(text=f"Đang dùng: {self.get_pet_display_name(self.player, ep)}\n• Nội tại: {pdata['passive']}\n• Chiêu: {pdata['active_name']}")
+            pmult = self.get_pet_power_mult(self.player, ep)
+            self.pet_card.config(
+                text=f"Đang dùng: {self.get_pet_display_name(self.player, ep)} [{pdata['el']}]\n"
+                     f"• Vòng cổ: {collar['name']} (Hiệu lực x{pmult:.2f})\n"
+                     f"• Nội tại: {pdata['passive']}"
+            )
         else:
-            self.pet_card.config(text="Chưa triệu hồi Pet nào.\nHãy nhận nuôi và tiến hóa Thú Cưng!")
+            self.pet_card.config(text=f"Chưa triệu hồi Pet nào.\nVòng cổ hiện tại: {collar['name']}")
 
         if self.rage >= 100:
             self.rage_btn.config(text="⚡ THIÊN LÔI!", bg="#f9e2af", fg="#11111b")
         else:
             self.rage_btn.config(text=f"⚡ NỘ:{self.rage}%", bg="#45475a", fg="#cdd6f4")
+
+        if self.class_cd == 0 and self.mode in ("pve", "tower"):
+            self.class_skill_btn.config(text="🏛️ CHIÊU NGHỀ!", bg="#cba6f7", fg="#11111b")
+        else:
+            ccd = f"({self.class_cd})" if self.class_cd > 0 else ""
+            self.class_skill_btn.config(text=f"🏛️ NGHỀ{ccd}", bg="#45475a", fg="#cdd6f4")
 
         if ep and self.pet_cd == 0 and self.mode in ("pve", "tower"):
             self.pet_skill_btn.config(text="🐾 CHIÊU PET!", bg="#94e2d5", fg="#11111b")
@@ -440,16 +957,17 @@ class NumberRPGv10:
             return
 
         p_ratio = max(0, self.player_hp / self.player_max_hp)
-        self.hp_canvas.create_text(12, 13, text=f"BẠN [{self.player['weapon_el']}]: {self.player_hp}/{self.player_max_hp} HP", anchor="w", fill="#a6e3a1", font=("Arial", 8, "bold"))
-        self.hp_canvas.create_rectangle(12, 25, 270, 44, fill="#313244", outline="")
-        self.hp_canvas.create_rectangle(12, 25, 12 + int(258 * p_ratio), 44, fill="#a6e3a1", outline="")
+        cname = CLASS_DATA[self.player.get("player_class", "none")]["name"]
+        self.hp_canvas.create_text(12, 13, text=f"{cname} [{self.player['weapon_el']}]: {self.player_hp}/{self.player_max_hp} HP", anchor="w", fill="#a6e3a1", font=("Arial", 8, "bold"))
+        self.hp_canvas.create_rectangle(12, 25, 290, 44, fill="#313244", outline="")
+        self.hp_canvas.create_rectangle(12, 25, 12 + int(278 * p_ratio), 44, fill="#a6e3a1", outline="")
 
         enemy = self.current_boss["name"] if self.mode in ("pve", "tower") else ("BOT AI" if self.mode == "pva" else "ĐỐI THỦ")
         phase_tag = " [🔥P2]" if (self.mode in ("pve", "tower") and self.boss_phase == 2) else ""
         b_ratio = max(0, self.boss_hp / self.boss_max_hp)
         self.hp_canvas.create_text(w - 12, 13, text=f"{enemy}{phase_tag}: {self.boss_hp}/{self.boss_max_hp} HP", anchor="e", fill="#f38ba8", font=("Arial", 8, "bold"))
-        self.hp_canvas.create_rectangle(w - 270, 25, w - 12, 44, fill="#313244", outline="")
-        self.hp_canvas.create_rectangle(w - 12 - int(258 * b_ratio), 25, w - 12, 44, fill="#f38ba8", outline="")
+        self.hp_canvas.create_rectangle(w - 290, 25, w - 12, 44, fill="#313244", outline="")
+        self.hp_canvas.create_rectangle(w - 12 - int(278 * b_ratio), 25, w - 12, 44, fill="#f38ba8", outline="")
 
     def log(self, msg, tag=None, clear=False):
         self.log_text.config(state="normal")
@@ -472,10 +990,11 @@ class NumberRPGv10:
         for i in range(count):
             default_n = names[i]
             p_prof = self.db["profiles"][default_n]
+            st = self.get_total_stats(p_prof)
             selected.append({
                 "name": default_n,
-                "hp": 100 + (p_prof["armor_lv"] - 1) * 20,
-                "max_hp": 100 + (p_prof["armor_lv"] - 1) * 20,
+                "hp": st["max_hp"],
+                "max_hp": st["max_hp"],
                 "alive": True
             })
         return selected
@@ -520,7 +1039,6 @@ class NumberRPGv10:
         self.update_top_bar()
         self.update_hp_bars()
         self.log(f"⚔️ [SINH TỬ ĐOÁN SỐ - {count} NGƯỜI] Quỹ thưởng: {self.pot} Xu! Phạm vi: 1 - {self.max_num}.", "pvp", clear=True)
-        self.log("⚠️ Luật chơi: Đoán lệch quá xa sẽ mất HP! Người đoán trúng hoặc sống sót cuối cùng thắng trọn Quỹ!", "info")
         self.guess_entry.focus()
 
     def start_pvp_bomb(self):
@@ -537,7 +1055,6 @@ class NumberRPGv10:
         self.turn_label.config(text=f"Lượt {party[0]['name']}:", fg="#f38ba8")
         self.update_hp_bars()
         self.log(f"💣 [BOM HẸN GIỜ - {count} NGƯỜI] Quả bom được giấu từ {self.bomb_low} đến {self.bomb_high}!", "danger", clear=True)
-        self.log("🔥 Mỗi lượt đoán sẽ thu hẹp khoảng an toàn. Ai đoán TRÚNG SỐ BOM sẽ bị nổ tung và loại!", "gold")
         self.guess_entry.focus()
 
     def start_pvp_coop(self):
@@ -560,7 +1077,6 @@ class NumberRPGv10:
         self.turn_label.config(text=f"Lượt {party[0]['name']}:", fg="#a6e3a1")
         self.update_hp_bars()
         self.log(f"🤝 [TỔ ĐỘI SĂN BOSS - {count} CHIẾN BINH] Mục tiêu: {b['name']} [{b['el']}] (1 - {self.max_num})!", "success", clear=True)
-        self.log("💡 Mỗi thành viên dùng chính Vũ Khí & Pet của hồ sơ mình để hợp lực tiêu diệt Boss!", "info")
         self.guess_entry.focus()
 
     def start_pvp_duel(self):
@@ -584,7 +1100,6 @@ class NumberRPGv10:
         self.turn_label.config(text=f"Lượt {party[1]['name']}:", fg="#89b4fa")
         self.update_hp_bars()
         self.log(f"🕵️ [MẬT MÃ ĐỐI KHÁNG] {party[0]['name']} đã khóa một con số bí mật (1 - 500)!", "pvp", clear=True)
-        self.log(f"👉 {party[1]['name']} có tối đa {self.duel_max_turns} lượt để phá giải mật mã!", "gold")
         self.guess_entry.focus()
 
     def use_pvp_card(self, card_type):
@@ -749,6 +1264,7 @@ class NumberRPGv10:
         if self.mode == "pvp_coop":
             cur_p = self.party_players[self.party_idx]
             prof = self.db["profiles"][cur_p["name"]]
+            st = self.get_total_stats(prof)
             self.attempts += 1
             diff = abs(guess - self.secret_number)
             near_threshold = max(3, self.max_num // 15)
@@ -760,17 +1276,18 @@ class NumberRPGv10:
                 for p in self.party_players:
                     self.db["profiles"][p["name"]]["coins"] += share_coins
                     self.db["profiles"][p["name"]]["bosses_killed"] += 1
+                    self.db["profiles"][p["name"]]["skill_points"] += 1
                 self.save_database()
                 self.update_top_bar()
                 self.log(f"\n💥 {cur_p['name']} TUNG ĐÒN KẾT LIỄU! Hạ gục {self.current_boss['name']} (Số {self.secret_number})!", "success")
-                self.log(f"💰 Mỗi thành viên nhận được +{share_coins} Xu!", "gold")
+                self.log(f"💰 Mỗi thành viên nhận +{share_coins} Xu & +1 Điểm Kỹ Năng SP!", "gold")
                 self.mode = None
                 return
 
             my_el = prof["weapon_el"]
             boss_el = self.current_boss["el"]
             el_mult = 1.5 if COUNTER_MAP.get(my_el) == boss_el else (0.75 if COUNTER_MAP.get(boss_el) == my_el else 1.0)
-            w_dmg = (prof["weapon_lv"] * 12 + prof["gem_socket_lv"] * 22) * (1 + prof["rebirth"])
+            w_dmg = st["atk"]
 
             if diff <= near_threshold:
                 dmg = int((35 + w_dmg) * el_mult)
@@ -783,7 +1300,7 @@ class NumberRPGv10:
                 temp = "❄️ Đánh hụt"
 
             self.boss_hp = max(1, self.boss_hp - dmg)
-            taken = max(2, self.current_boss["dmg"] - (prof["armor_lv"] - 1) * 4)
+            taken = max(2, self.current_boss["dmg"] - st["armor"])
             cur_p["hp"] = max(0, cur_p["hp"] - taken)
 
             hint = "LỚN HƠN ⬆️" if guess < self.secret_number else "NHỎ HƠN ⬇️"
@@ -820,29 +1337,55 @@ class NumberRPGv10:
             self.root.after(400, self.ai_turn)
             return
 
+        # SOLO PVE / TOWER (TÍCH HỢP HỆ PHÁI, CÂY KỸ NĂNG & 6 Ô TRANG BỊ)
         self.attempts += 1
-        self.rage = min(100, self.rage + 25)
-        if self.pet_cd > 0:
-            self.pet_cd -= 1
+        pclass = self.player.get("player_class", "none")
+        sk = self.player.get("skills", {})
+        st = self.get_total_stats(self.player)
 
-        diff = abs(guess - self.secret_number)
-        near_threshold = max(3, self.max_num // 15)
         ep = self.player["equipped_pet"]
         pet_lv = self.player["pets"][ep]["lv"] if (ep and ep in self.player["pets"]) else 0
+        pet_mult_pow = self.get_pet_power_mult(self.player, ep)
         rebirth_mult = 1 + self.player["rebirth"]
+
+        rage_gain = 25 + sk.get("wis_2", 0) * 5 + int(st["amulet_bonus"] * 0.5)
+        if ep == "unicorn":
+            rage_gain += int((5 + pet_lv) * pet_mult_pow)
+        self.rage = min(100, self.rage + rage_gain)
+
+        if self.pet_cd > 0:
+            self.pet_cd -= 1
+        if self.class_cd > 0:
+            self.class_cd -= 1
+
+        diff = abs(guess - self.secret_number)
+        range_bonus = 1.0 + sk.get("wis_1", 0) * 0.08 + (0.35 if pclass == "archmage" else 0.0)
+        near_threshold = max(3, int((self.max_num // 15) * range_bonus))
 
         if guess == self.secret_number:
             self.boss_hp = 0
             self.update_hp_bars()
-            pet_mult = 1 + ((15 + 5 * pet_lv) / 100.0) if ep == "cat" else 1.0
-            total_coins = int(self.current_boss["reward"] * rebirth_mult * (1 + self.combo * 0.1) * pet_mult)
+            cat_bonus = 1 + (((15 + 6 * pet_lv) * pet_mult_pow) / 100.0) if ep == "cat" else 1.0
+            luk_bonus = 1 + (sk.get("luk_1", 0) * 0.10) + (st["amulet_bonus"] / 100.0)
+            total_coins = int(self.current_boss["reward"] * rebirth_mult * (1 + self.combo * 0.1) * cat_bonus * luk_bonus)
+
             self.player["coins"] += total_coins
             self.player["bosses_killed"] += 1
+            self.player["skill_points"] = self.player.get("skill_points", 0) + 1
 
-            gem_drop = ""
-            if random.randint(1, 100) <= 30:
+            drop_msg = " + 1 🌟 SP"
+            luk2_bonus = sk.get("luk_2", 0) * 5
+            luk3_bonus = sk.get("luk_3", 0) * 6
+
+            if random.randint(1, 100) <= (35 + luk2_bonus):
                 self.player["gems"] += 1
-                gem_drop = " + 1 💎 Đá Quý!"
+                drop_msg += " + 1 💎 Đá Quý"
+            if random.randint(1, 100) <= (30 + luk2_bonus):
+                self.player["pet_shards"] += 1
+                drop_msg += " + 1 🧩 Mảnh Pet"
+            if random.randint(1, 100) <= (32 + luk3_bonus):
+                self.player["forge_stones"] = self.player.get("forge_stones", 0) + 1
+                drop_msg += " + 1 🪨 Đá Rèn"
 
             if self.mode == "pve":
                 if self.player["best_record"] is None or self.attempts < self.player["best_record"]:
@@ -853,9 +1396,9 @@ class NumberRPGv10:
                     self.player["max_tower"] = self.player["tower_floor"]
 
             self.save_database()
-            self.update_top_bar()
+            self.refresh_all_ui()
             self.log(f"\n💥 KẾT LIỄU! Hạ gục {self.current_boss['name']} (Số {self.secret_number}) sau {self.attempts} lượt!", "success")
-            self.log(f"💰 Chiến lợi phẩm: +{total_coins} Xu{gem_drop}", "gold")
+            self.log(f"💰 Chiến lợi phẩm: +{total_coins} Xu{drop_msg}!", "gold")
             self.mode = None
             return
 
@@ -870,26 +1413,47 @@ class NumberRPGv10:
 
         my_el = self.player["weapon_el"]
         boss_el = self.current_boss["el"]
-        el_mult = 1.5 if COUNTER_MAP.get(my_el) == boss_el else (0.75 if COUNTER_MAP.get(boss_el) == my_el else 1.0)
-        if self.current_boss["id"] == "golem":
+        if COUNTER_MAP.get(my_el) == boss_el:
+            el_mult = 1.7 if pclass == "archmage" else 1.5
+        elif COUNTER_MAP.get(boss_el) == my_el:
+            el_mult = 0.75
+        else:
+            el_mult = 1.0
+
+        if self.current_boss["id"] == "golem" and self.player["awaken_lv"] == 0:
             el_mult *= 0.7
 
-        weapon_dmg = (self.player["weapon_lv"] * 12 + self.player["gem_socket_lv"] * 22) * rebirth_mult
-        is_crit = random.randint(1, 100) <= (self.player["crit_lv"] * 8)
+        pierce_mult = 1.0 + sk.get("atk_3", 0) * 0.08
+        berserk_mult = 1.0
+        if pclass == "berserker":
+            missing_hp_pct = max(0.0, 1.0 - (self.player_hp / self.player_max_hp))
+            berserk_mult = 1.0 + missing_hp_pct * 1.2
+
+        weapon_dmg = st["atk"] * pierce_mult * berserk_mult
+        wolf_crit = (pet_lv * 1.5 * pet_mult_pow) if ep == "wolf" else 0
+        is_crit = random.randint(1, 100) <= (st["crit_rate"] + wolf_crit)
+        crit_mult = 2.5 if pclass == "assassin" else 2.0
+
+        combo_step = 2 if pclass == "sword_saint" else 1
 
         if self.phase_lock:
             dmg = 0
             temp = "🛡️ Miễn nhiễm (Chưa phá khóa)"
         elif diff <= near_threshold:
-            self.combo += 1
+            self.combo += combo_step
             dmg = int((35 + weapon_dmg) * el_mult)
             if is_crit:
-                dmg *= 2
+                dmg = int(dmg * crit_mult)
                 temp = f"⚡ CHÍ MẠNG! Gây {dmg} sát thương!"
             else:
                 temp = f"🔥 Áp sát! Gây {dmg} sát thương!"
+            if ep == "wolf" or pclass == "assassin":
+                steal = int((5 * pet_lv * pet_mult_pow if ep == "wolf" else 0) + (15 if pclass == "assassin" else 0))
+                if steal > 0:
+                    self.player["coins"] += steal
+                    temp += f" (+{steal} Xu)"
         elif diff <= near_threshold * 3:
-            self.combo += 1
+            self.combo += combo_step
             dmg = int((15 + weapon_dmg // 2) * el_mult)
             temp = f"☀️ Trúng đòn! Gây {dmg} sát thương."
         else:
@@ -906,9 +1470,30 @@ class NumberRPGv10:
             self.shake_window()
             self.log(f"\n🔥 [PHASE 2 - NỔI ĐIÊN] {self.current_boss['name']} dựng Khiên Mật Mã (Nhập {lock_name} để phá)!", "danger")
 
-        raw_boss_dmg = int(self.current_boss["dmg"] * (1.2 if self.boss_phase == 2 else 1.0))
-        taken = max(1, raw_boss_dmg - (self.player["armor_lv"] - 1) * 4)
+        # TÍNH SÁT THƯƠNG BOSS & NÉ ĐÒN
+        if random.randint(1, 100) <= st["dodge_rate"]:
+            taken = 0
+            dodge_txt = " (💨 NÉ ĐÒN THÀNH CÔNG!)"
+        else:
+            raw_boss_dmg = int(self.current_boss["dmg"] * (1.2 if self.boss_phase == 2 else 1.0))
+            if pclass == "paladin":
+                raw_boss_dmg = int(raw_boss_dmg * 0.8)
+            if ep == "turtle":
+                red_pct = min(0.6, ((2 + pet_lv) * pet_mult_pow) / 100.0)
+                raw_boss_dmg = int(raw_boss_dmg * (1.0 - red_pct))
+            if self.turtle_guard_turns > 0:
+                raw_boss_dmg = int(raw_boss_dmg * 0.5)
+                self.turtle_guard_turns -= 1
+
+            taken = max(1, raw_boss_dmg - st["armor"])
+            dodge_txt = f" (-{taken} HP)"
+
         self.player_hp = max(0, self.player_hp - taken)
+
+        if ep == "unicorn" and (self.blind_turn or self.reverse_turn):
+            self.blind_turn = False
+            self.reverse_turn = False
+            self.log("🦄 [Kỳ Lân Thánh Quang] Tự động hóa giải trạng thái Mù / Đảo Ngược!", "pet")
 
         real_higher = guess < self.secret_number
         if self.reverse_turn:
@@ -922,24 +1507,45 @@ class NumberRPGv10:
             temp = "🌫️ [Mù cảm biến]"
             self.blind_turn = False
 
-        self.log(f"Lượt {self.attempts}: {guess} -> {dir_txt} | {temp} (-{taken} HP)", "crit" if is_crit and dmg > 0 else None)
+        self.log(f"Lượt {self.attempts}: {guess} -> {dir_txt} | {temp}{dodge_txt}", "crit" if is_crit and dmg > 0 else None)
 
+        # NỘI TẠI HỆ PHÁI TIÊN TRI
+        if pclass == "oracle" and random.randint(1, 100) <= 25:
+            self.log(f"👁️ [Nội Tại Tiên Tri] Cảm ứng được chữ số tận cùng của số bí mật là [{self.secret_number % 10}]!", "info")
+
+        # NỘI TẠI PET
         if ep == "fox":
-            burn = 8 * pet_lv * rebirth_mult
+            burn = int(10 * pet_lv * rebirth_mult * pet_mult_pow)
             self.boss_hp = max(1, self.boss_hp - burn)
-            self.log(f"🦊 Pet đốt Boss thêm {burn} HP!", "pet")
+            self.log(f"🦊 Hồ Ly đốt Boss thêm {burn} HP chuẩn!", "pet")
+        elif ep == "phoenix":
+            burn = int(15 * pet_lv * rebirth_mult * pet_mult_pow)
+            self.boss_hp = max(1, self.boss_hp - burn)
+            self.log(f"🦅 Phượng Hoàng thiêu đốt Boss {burn} HP!", "pet")
         elif ep == "dragon":
-            heal = 4 + 2 * pet_lv
+            heal = int((6 + 3 * pet_lv) * pet_mult_pow)
             self.player_hp = min(self.player_max_hp, self.player_hp + heal)
-            self.log(f"🐲 Pet hồi phục +{heal} HP!", "pet")
-        elif ep == "owl" and random.randint(1, 100) <= (20 + pet_lv * 3):
-            span = max(3, self.max_num // 10)
-            self.log(f"🦉 Pet soi chiếu: Số nằm khoảng [{max(1, self.secret_number - span)} - {min(self.max_num, self.secret_number + span)}]!", "pet")
+            self.log(f"🐲 Thanh Long hồi phục +{heal} HP!", "pet")
+        elif ep == "turtle":
+            refl = int(15 * pet_mult_pow)
+            self.boss_hp = max(1, self.boss_hp - refl)
+            self.log(f"🐢 Huyền Vũ phản sát thương {refl} HP!", "pet")
+        elif ep == "owl" and random.randint(1, 100) <= min(85, int((22 + pet_lv * 3) * pet_mult_pow)):
+            span = max(2, self.max_num // 10)
+            self.log(f"🦉 Cú Tiên Tri soi chiếu: Số nằm khoảng [{max(1, self.secret_number - span)} - {min(self.max_num, self.secret_number + span)}]!", "pet")
 
         self.update_hp_bars()
         self.update_top_bar()
 
         if self.player_hp <= 0:
+            if ep == "phoenix" and not self.phoenix_revived:
+                self.phoenix_revived = True
+                self.player_hp = int(self.player_max_hp * 0.5)
+                self.update_hp_bars()
+                self.shake_window()
+                self.log("🔥🦅 NIẾT BÀN TRÙNG SINH! Phượng Hoàng Bất Tử hồi sinh bạn với 50% HP!", "gold")
+                return
+
             self.shake_window()
             if self.mode == "tower":
                 self.log(f"\n💀 GỤC NGÃ TẠI TẦNG {self.player['tower_floor']}! Tháp reset về Tầng 1.", "danger")
@@ -955,12 +1561,16 @@ class NumberRPGv10:
             self.trigger_boss_skill()
 
     def setup_combat_stats(self, boss_dict, mode_name):
+        st = self.get_total_stats(self.player)
         self.current_boss = boss_dict
         self.mode = mode_name
         self.attempts = 0
         self.combo = 0
         self.rage = 0
         self.pet_cd = 0
+        self.class_cd = 0
+        self.phoenix_revived = False
+        self.turtle_guard_turns = 0
         self.boss_phase = 1
         self.phase_lock = None
         self.has_shield = False
@@ -968,7 +1578,7 @@ class NumberRPGv10:
         self.reverse_turn = False
         self.max_num = boss_dict["max"]
         self.secret_number = random.randint(1, self.max_num)
-        self.player_max_hp = 100 + (self.player["armor_lv"] - 1) * 25
+        self.player_max_hp = st["max_hp"]
         self.player_hp = self.player_max_hp
         self.boss_max_hp = boss_dict["hp"]
         self.boss_hp = self.boss_max_hp
@@ -1096,57 +1706,140 @@ class NumberRPGv10:
         self.shake_window()
         self.log(f"\n⚡ THIÊN LÔI TRẢM!! Giáng sấm trừ {dmg} HP Boss, phá Khóa Phase & lộ số tận cùng [{self.secret_number % 10}]!", "gold")
 
+    # ================= HỆ THỐNG THÚ CƯNG 2.0 =================
     def buy_or_equip_pet(self, pid):
         pdata = PET_SPECIES[pid]
         if pid in self.player["pets"]:
+            if self.player["expedition_pet"] == pid:
+                messagebox.showwarning("Đang thám hiểm", "Thú cưng này đang đi thám hiểm AFK! Hãy thu hồi trước.")
+                return
             self.player["equipped_pet"] = pid
             self.save_database()
-            self.update_top_bar()
+            self.refresh_all_ui()
             self.log(f"🐾 Triệu hồi {self.get_pet_display_name(self.player, pid)} xuất trận!", "pet")
         else:
             if self.player["coins"] < pdata["cost"]:
                 messagebox.showwarning("Thiếu Xu", f"Cần {pdata['cost']} Xu để nhận nuôi {pdata['stages'][0]}!")
                 return
             self.player["coins"] -= pdata["cost"]
-            self.player["pets"][pid] = {"lv": 1}
+            self.player["pets"][pid] = {"lv": 1, "stars": 0}
             self.player["equipped_pet"] = pid
             self.save_database()
-            self.update_top_bar()
-            self.log(f"🎉 Nhận nuôi thành công {pdata['stages'][0]}!", "gold")
+            self.refresh_all_ui()
+            self.log(f"🎉 Nhận nuôi thành công [{pdata['rarity']}] {pdata['stages'][0]}!", "gold")
 
-    def buy_pet_food(self):
-        if self.player["coins"] < 40:
-            messagebox.showwarning("Thiếu Xu", "Cần 40 Xu để mua 1 gói Thức Ăn Pet!")
-            return
-        self.player["coins"] -= 40
-        self.player["pet_food"] += 1
-        self.save_database()
-        self.update_top_bar()
-        self.log("🍖 Đã mua +1 gói Thức Ăn Pet!", "info")
-
-    def feed_pet(self):
+    def feed_pet(self, is_super=False):
         ep = self.player["equipped_pet"]
         if not ep or ep not in self.player["pets"]:
             messagebox.showinfo("Chưa có Pet", "Hãy nhận nuôi và trang bị một Pet trước!")
             return
-        if self.player["pet_food"] < 1:
-            messagebox.showwarning("Hết thức ăn", "Bạn không có Thức Ăn Pet! Hãy mua bằng 40 Xu hoặc đào mỏ.")
-            return
         lv = self.player["pets"][ep]["lv"]
-        if lv >= 10:
-            messagebox.showinfo("Tối đa", "Thú cưng đã đạt cấp tối đa (Lv.10 Thần Thú)!")
+        if lv >= 20:
+            messagebox.showinfo("Tối đa", "Thần thú đã đạt cấp tối đa (Lv.20 Tối Thượng)!")
             return
 
-        self.player["pet_food"] -= 1
-        self.player["pets"][ep]["lv"] += 1
-        new_lv = self.player["pets"][ep]["lv"]
-        self.save_database()
-        self.update_top_bar()
-
-        if new_lv in (4, 8):
-            self.log(f"🌟 TIẾN HÓA THÀNH CÔNG!! Pet đã lột xác thành {self.get_pet_display_name(self.player, ep)}!", "gold")
+        if is_super:
+            if self.player["super_food"] < 1:
+                messagebox.showwarning("Hết Thức Ăn VIP", "Bạn không có Thức Ăn Thần Thú VIP! Hãy mua tại Siêu Thị.")
+                return
+            self.player["super_food"] -= 1
+            gain_lv = min(3, 20 - lv)
         else:
-            self.log(f"🍖 Pet tăng lên {self.get_pet_display_name(self.player, ep)}!", "pet")
+            if self.player["pet_food"] < 1:
+                messagebox.showwarning("Hết thức ăn", "Bạn không có Thức Ăn Pet! Hãy mua tại Siêu Thị hoặc đào mỏ.")
+                return
+            self.player["pet_food"] -= 1
+            gain_lv = 1
+
+        old_stage = self.get_pet_stage(lv)
+        self.player["pets"][ep]["lv"] += gain_lv
+        new_lv = self.player["pets"][ep]["lv"]
+        new_stage = self.get_pet_stage(new_lv)
+
+        self.save_database()
+        self.refresh_all_ui()
+
+        if new_stage > old_stage:
+            self.log(f"🌟 TIẾN HÓA BẬC {new_stage + 1}!! Pet lột xác thành {self.get_pet_display_name(self.player, ep)}!", "gold")
+        else:
+            self.log(f"🍖 Pet tăng +{gain_lv} cấp lên {self.get_pet_display_name(self.player, ep)}!", "pet")
+
+    def star_up_pet(self):
+        ep = self.player["equipped_pet"]
+        if not ep or ep not in self.player["pets"]:
+            messagebox.showinfo("Chưa có Pet", "Hãy trang bị một Pet để đột phá!")
+            return
+        cur_stars = self.player["pets"][ep].get("stars", 0)
+        if cur_stars >= 5:
+            messagebox.showinfo("Tối đa", "Thú cưng đã đạt 5 Sao Tối Thượng!")
+            return
+        req_shards = (cur_stars + 1) * 5
+        req_gems = cur_stars + 1
+        if self.player["pet_shards"] < req_shards or self.player["gems"] < req_gems:
+            messagebox.showwarning("Thiếu nguyên liệu", f"Đột phá lên {cur_stars+1}⭐ cần:\n• {req_shards} 🧩 Mảnh Pet (Hiện có: {self.player['pet_shards']})\n• {req_gems} 💎 Đá Quý (Hiện có: {self.player['gems']})")
+            return
+        self.player["pet_shards"] -= req_shards
+        self.player["gems"] -= req_gems
+        self.player["pets"][ep]["stars"] = cur_stars + 1
+        self.save_database()
+        self.refresh_all_ui()
+        self.log(f"⭐ ĐỘT PHÁ THÀNH CÔNG! {self.get_pet_display_name(self.player, ep)} tăng +25% toàn bộ sức mạnh kỹ năng!", "gold")
+
+    def open_pet_expedition(self):
+        win = tk.Toplevel(self.root)
+        win.title("🧭 Trại Thám Hiểm Thần Thú (AFK)")
+        win.geometry("430x280")
+        win.configure(bg="#181825")
+        win.resizable(False, False)
+
+        tk.Label(win, text="🧭 THÁM HIỂM DI TÍCH CỔ ĐẠI", font=("Arial", 10, "bold"), bg="#181825", fg="#89b4fa", pady=8).pack()
+        tk.Label(win, text="Cử 1 Thú cưng đi thám hiểm (tự động tích lũy Xu, Thức Ăn & Mảnh Pet theo thời gian thực).", font=("Arial", 8), bg="#181825", fg="#cdd6f4", wraplength=390).pack(pady=4)
+
+        exp_pid = self.player.get("expedition_pet")
+        if exp_pid and exp_pid in self.player["pets"]:
+            elapsed = max(1, int(time.time() - self.player.get("expedition_start", time.time())))
+            mins = min(120, max(1, elapsed // 15))
+            lv = self.player["pets"][exp_pid]["lv"]
+            est_coins = mins * (12 + lv * 3) * (1 + self.player["rebirth"])
+
+            info_box = tk.Frame(win, bg="#1e1e2e", padx=10, pady=10)
+            info_box.pack(fill="x", padx=15, pady=8)
+            tk.Label(info_box, text=f"🐾 Đang thám hiểm: {self.get_pet_display_name(self.player, exp_pid)}", font=("Arial", 9, "bold"), bg="#1e1e2e", fg="#f9e2af").pack()
+            tk.Label(info_box, text=f"⏱️ Thời gian: {elapsed} giây | Tích lũy dự kiến: ~{est_coins} Xu", font=("Consolas", 8), bg="#1e1e2e", fg="#a6e3a1").pack(pady=4)
+
+            def claim_exp():
+                self.player["coins"] += est_coins
+                food_gain = max(1, mins // 3)
+                shard_gain = max(1, mins // 5)
+                self.player["pet_food"] += food_gain
+                self.player["pet_shards"] += shard_gain
+                self.player["expedition_pet"] = None
+                self.player["expedition_start"] = 0
+                self.save_database()
+                self.refresh_all_ui()
+                self.log(f"🧭 [Thám Hiểm] Thu về +{est_coins} Xu, +{food_gain} 🍖 Thức Ăn & +{shard_gain} 🧩 Mảnh Pet!", "gold")
+                win.destroy()
+
+            tk.Button(win, text="🎁 THU HOẠCH & TRIỆU HỒI VỀ", font=("Arial", 9, "bold"), bg="#a6e3a1", fg="#11111b", bd=0, pady=7, padx=15, cursor="hand2", command=claim_exp).pack(pady=8)
+        else:
+            avail = [p for p in self.player["pets"] if p != self.player["equipped_pet"]]
+            if not avail:
+                tk.Label(win, text="⚠️ Bạn cần có ít nhất 2 Pet (1 Pet xuất trận, 1 Pet đi thám hiểm).", font=("Arial", 8, "bold"), bg="#181825", fg="#f38ba8", pady=20).pack()
+                return
+
+            sel_var = tk.StringVar(value=avail[0])
+            cb = ttk.Combobox(win, textvariable=sel_var, values=avail, state="readonly", width=20)
+            cb.pack(pady=8)
+
+            def start_exp():
+                chosen = sel_var.get()
+                self.player["expedition_pet"] = chosen
+                self.player["expedition_start"] = time.time()
+                self.save_database()
+                self.log(f"🧭 Đã cử {self.get_pet_display_name(self.player, chosen)} lên đường thám hiểm!", "info")
+                win.destroy()
+
+            tk.Button(win, text="🚀 BẮT ĐẦU THÁM HIỂM", font=("Arial", 9, "bold"), bg="#89b4fa", fg="#11111b", bd=0, pady=7, padx=15, cursor="hand2", command=start_exp).pack(pady=8)
 
     def use_pet_active(self):
         ep = self.player["equipped_pet"]
@@ -1157,25 +1850,48 @@ class NumberRPGv10:
             return
 
         lv = self.player["pets"][ep]["lv"]
+        pmult = self.get_pet_power_mult(self.player, ep)
         self.pet_cd = 3
+
         if ep == "cat":
-            gain = (25 + lv * 10) * (1 + self.player["rebirth"])
+            gain = int((30 + lv * 12) * (1 + self.player["rebirth"]) * pmult)
             self.player["coins"] += gain
-            self.player_hp = min(self.player_max_hp, self.player_hp + 20)
+            self.player_hp = min(self.player_max_hp, self.player_hp + 25)
             self.save_database()
-            self.log(f"🐱 [Mưa Tiền Vàng] Nhận ngay +{gain} Xu và hồi 20 HP!", "pet")
+            self.log(f"🐱 [Mưa Tiền Vàng] Nhận ngay +{gain} Xu và hồi 25 HP!", "pet")
         elif ep == "fox":
-            burn = max(15, int(self.boss_hp * (0.15 + lv * 0.01)))
+            burn = max(15, int(self.boss_hp * min(0.45, (0.16 + lv * 0.01) * pmult)))
             self.boss_hp = max(1, self.boss_hp - burn)
             self.log(f"🦊 [Hồ Hỏa Phần Thiên] Thiêu đốt Boss mất {burn} HP!", "pet")
         elif ep == "owl":
-            span = max(2, self.max_num // (12 + lv * 2))
+            span = max(2, int(self.max_num // ((12 + lv * 2) * pmult)))
             self.log(f"🦉 [Thiên Nhãn] Số bí mật nằm trong khoảng [{max(1, self.secret_number - span)} - {min(self.max_num, self.secret_number + span)}]!", "pet")
+        elif ep == "turtle":
+            self.has_shield = True
+            self.turtle_guard_turns = 2
+            self.log("🐢 [Huyền Vũ Bất Hoại] Tạo Khiên Miễn Nhiễm & giảm 50% sát thương 2 lượt!", "pet")
+        elif ep == "wolf":
+            dmg = int((40 + lv * 18) * pmult)
+            self.boss_hp = max(1, self.boss_hp - dmg)
+            self.log(f"🐺 [Nguyệt Thực Cuồng Trảm] Chém {dmg} ST & lộ chữ số tận cùng [{self.secret_number % 10}]!", "pet")
+        elif ep == "unicorn":
+            self.rage = min(100, self.rage + 60)
+            self.phase_lock = None
+            heal = int(self.player_max_hp * 0.35)
+            self.player_hp = min(self.player_max_hp, self.player_hp + heal)
+            self.log(f"🦄 [Thánh Quang Tẩy Trần] +60% Nộ, phá khóa Phase & hồi +{heal} HP!", "pet")
         elif ep == "dragon":
-            heal = int(self.player_max_hp * 0.4)
+            heal = int(self.player_max_hp * 0.45)
             self.player_hp = min(self.player_max_hp, self.player_hp + heal)
             self.has_shield = True
             self.log(f"🐲 [Long Thần Hộ Thể] Hồi +{heal} HP và tạo Khiên Phản Đòn!", "pet")
+        elif ep == "phoenix":
+            burn = max(20, int(self.boss_hp * 0.25))
+            self.boss_hp = max(1, self.boss_hp - burn)
+            heal = int(self.player_max_hp * 0.5)
+            self.player_hp = min(self.player_max_hp, self.player_hp + heal)
+            self.combo += 3
+            self.log(f"🦅 [Niết Bàn Trùng Sinh] Đốt {burn} HP Boss, hồi +{heal} HP & tăng +3 Combo!", "pet")
 
         self.update_hp_bars()
         self.update_top_bar()
@@ -1183,7 +1899,7 @@ class NumberRPGv10:
     def mine_resources(self):
         self.player["mine_count"] += 1
         mult = 1 + self.player["rebirth"]
-        earned = random.randint(6, 15) * mult
+        earned = random.randint(8, 18) * mult
         self.player["coins"] += earned
 
         bonus = ""
@@ -1194,6 +1910,12 @@ class NumberRPGv10:
         elif roll <= 35:
             self.player["pet_food"] += 1
             bonus = " + 1 🍖 Thức Ăn Pet!"
+        elif roll <= 48:
+            self.player["pet_shards"] += 1
+            bonus = " + 1 🧩 Mảnh Pet!"
+        elif roll <= 62:
+            self.player["forge_stones"] = self.player.get("forge_stones", 0) + 1
+            bonus = " + 1 🪨 Đá Rèn Trang Bị!"
 
         self.save_database()
         self.update_top_bar()
@@ -1215,30 +1937,35 @@ class NumberRPGv10:
         if self.player["coins"] < req:
             messagebox.showwarning("Chưa đủ điều kiện", f"Cần tích lũy {req} Xu để Chuyển Sinh lần {self.player['rebirth'] + 1}!")
             return
-        if not messagebox.askyesno("Xác nhận Chuyển Sinh", "Chuyển sinh reset Xu, Vũ khí, Giáp về 0 để nhận +100% Xu & Sát thương vĩnh viễn (Giữ lại Pet và Đá Quý). Tiếp tục?"):
+        if not messagebox.askyesno("Xác nhận Chuyển Sinh", "Chuyển sinh reset Xu, cấp Vũ khí/Giáp cơ bản về 1 để nhận +100% Xu & Sát thương vĩnh viễn + 3 Điểm Kỹ Năng SP (Giữ lại Hệ Phái, Cây Kỹ Năng, Phẩm Chất Trang Bị, Pet và Đá Quý). Tiếp tục?"):
             return
         self.player["rebirth"] += 1
+        self.player["skill_points"] = self.player.get("skill_points", 0) + 3
         self.player["coins"] = 0
         self.player["weapon_lv"] = 1
         self.player["armor_lv"] = 1
         self.player["crit_lv"] = 1
+        for sl in self.player["gear"]:
+            self.player["gear"][sl]["lv"] = 1
         self.player["tower_floor"] = 1
         self.save_database()
         self.refresh_all_ui()
-        self.log(f"\n♻️ CHUYỂN SINH THÀNH CÔNG (Cấp {self.player['rebirth']})! Toàn bộ sức mạnh nhân bội!", "gold", clear=True)
+        self.log(f"\n♻️ CHUYỂN SINH THÀNH CÔNG (Cấp {self.player['rebirth']})! Nhận +3 Điểm Kỹ Năng SP & nhân bội sức mạnh!", "gold", clear=True)
 
     def open_quests(self):
         qwin = tk.Toplevel(self.root)
         qwin.title("📜 Bảng Nhiệm Vụ")
-        qwin.geometry("420x300")
+        qwin.geometry("450x340")
         qwin.configure(bg="#181825")
         qwin.resizable(False, False)
 
         quests = [
-            ("q_mine5", f"Đào quặng 5 lần ({self.player['mine_count']}/5)", self.player["mine_count"] >= 5, 80),
-            ("q_boss3", f"Hạ gục 3 quái vật/Boss ({self.player['bosses_killed']}/3)", self.player["bosses_killed"] >= 3, 200),
+            ("q_mine5", f"Đào quặng 5 lần ({self.player['mine_count']}/5)", self.player["mine_count"] >= 5, 100),
+            ("q_class", "Thức tỉnh 1 Hệ Phái Chuyển Chức", self.player.get("player_class", "none") != "none", 150),
+            ("q_boss3", f"Hạ gục 3 quái vật/Boss ({self.player['bosses_killed']}/3)", self.player["bosses_killed"] >= 3, 220),
+            ("q_pet3", f"Sở hữu 3 loài Thần Thú ({len(self.player['pets'])}/3)", len(self.player["pets"]) >= 3, 350),
             ("q_pvp1", f"Thắng 1 trận PvP với bạn bè ({self.player['pvp_wins']}/1)", self.player["pvp_wins"] >= 1, 250),
-            ("q_tower5", f"Leo tới Tầng 5 Tháp Vô Tận (Tầng {self.player['max_tower']}/5)", self.player["max_tower"] >= 5, 350),
+            ("q_tower5", f"Leo tới Tầng 5 Tháp Vô Tận (Tầng {self.player['max_tower']}/5)", self.player["max_tower"] >= 5, 400),
         ]
 
         tk.Label(qwin, text=f"📜 NHIỆM VỤ CỦA {self.active_user.upper()}", font=("Arial", 10, "bold"), bg="#181825", fg="#f9e2af", pady=8).pack()
@@ -1265,25 +1992,35 @@ class NumberRPGv10:
             else:
                 tk.Label(frame, text=f"Thưởng: {rew} Xu", font=("Arial", 8), bg="#1e1e2e", fg="#89b4fa").pack(side="right")
 
+    # ================= SIÊU CỬA HÀNG ĐA VŨ TRỤ =================
     def open_super_shop(self):
         win = tk.Toplevel(self.root)
-        win.title("🛒 Siêu Cửa Hàng, Lò Rèn & Gacha")
-        win.geometry("450x390")
+        win.title("🏬 Siêu Thị Đa Vũ Trụ, Lò Rèn & Thần Thú")
+        win.geometry("550x460")
         win.configure(bg="#181825")
         win.resizable(False, False)
 
-        coin_lbl = tk.Label(win, text=f"💰 {self.player['coins']} Xu  |  💎 {self.player['gems']} Đá Quý", font=("Arial", 10, "bold"), bg="#181825", fg="#f9e2af", pady=6)
-        coin_lbl.pack()
+        header_lbl = tk.Label(win, text="", font=("Consolas", 8, "bold"), bg="#181825", fg="#f9e2af", pady=6)
+        header_lbl.pack()
+
+        def sync_shop_header():
+            header_lbl.config(
+                text=f"💰 {self.player['coins']} Xu | 💎 {self.player['gems']} Đá | 🪨 {self.player.get('forge_stones', 0)} Đá Rèn | 🧩 {self.player['pet_shards']} Mảnh | 🎟️ {self.player['gacha_tickets']} Vé"
+            )
+            self.refresh_all_ui()
+
+        sync_shop_header()
 
         notebook = ttk.Notebook(win)
         notebook.pack(fill="both", expand=True, padx=8, pady=4)
 
+        # KHU 1: TIỆM DƯỢC & ĐẠO CỤ
         tab_items = tk.Frame(notebook, bg="#1e1e2e", padx=8, pady=8)
-        notebook.add(tab_items, text="🧪 Vật Phẩm")
+        notebook.add(tab_items, text="🧪 Đạo Cụ")
 
         def buy_item(cost, code):
             if self.mode not in ("pve", "tower"):
-                messagebox.showinfo("Thông báo", "Chỉ dùng vật phẩm khi đang đánh Boss Solo hoặc Leo Tháp!", parent=win)
+                messagebox.showinfo("Thông báo", "Chỉ dùng đạo cụ khi đang đánh Boss Solo hoặc Leo Tháp!", parent=win)
                 return
             if self.player["coins"] < cost:
                 messagebox.showwarning("Thiếu Xu", "Không đủ Xu!", parent=win)
@@ -1293,57 +2030,66 @@ class NumberRPGv10:
             self.save_database()
 
             if code == "heal":
-                self.player_hp = min(self.player_max_hp, self.player_hp + 70)
-                self.update_hp_bars()
-                self.log("❤️ [Shop] Uống Bình Máu Siêu Cấp (+70 HP)!", "success")
+                self.player_hp = min(self.player_max_hp, self.player_hp + 80)
+                self.log("❤️ [Shop] Uống Bình Máu Siêu Cấp (+80 HP)!", "success")
+            elif code == "full_heal":
+                self.player_hp = self.player_max_hp
+                self.log("💖 [Shop] Dùng Thánh Thủy Hồi Sinh (Đầy 100% HP)!", "success")
             elif code == "shield":
                 self.has_shield = True
                 self.log("🛡️ [Shop] Đã trang bị Khiên Phản Đòn!", "success")
+            elif code == "rage_pot":
+                self.rage = 100
+                self.log("⚡ [Shop] Huyết Thanh Cuồng Nộ: Đầy ngay 100% Nộ Khí!", "gold")
+            elif code == "pet_reset":
+                self.pet_cd = 0
+                self.class_cd = 0
+                self.log("🐾 [Shop] Thuốc Tăng Lực: Xóa hồi chiêu Thần Thú & Hệ Phái!", "pet")
             elif code == "purify":
                 self.blind_turn = False
                 self.reverse_turn = False
                 self.phase_lock = None
                 self.log("✨ [Shop] Thuốc Giải: Xóa hiệu ứng xấu & Phá khóa Phase 2!", "success")
             elif code == "radar":
-                span = max(3, self.max_num // 12)
-                self.log(f"🔭 [Shop] Kính Chiếu Yêu: Số nằm trong khoảng [{max(1, self.secret_number - span)} - {min(self.max_num, self.secret_number + span)}]!", "info")
+                span = max(3, self.max_num // 14)
+                self.log(f"🔭 [Shop] Kính Viễn Vọng: Số nằm trong khoảng [{max(1, self.secret_number - span)} - {min(self.max_num, self.secret_number + span)}]!", "info")
             elif code == "bomb":
-                self.log(f"💣 [Shop] Bom Nguyên Tử: Chữ số tận cùng là {self.secret_number % 10}!", "gold")
+                self.log(f"💣 [Shop] Bom Hàng Đơn Vị: Chữ số tận cùng là {self.secret_number % 10}!", "gold")
             elif code == "hammer":
                 dmg = int(self.boss_hp * 0.3)
                 self.boss_hp = max(1, self.boss_hp - dmg)
-                self.update_hp_bars()
                 self.log(f"🔨 [Shop] Búa Phá Giáp: Đập vỡ 30% máu hiện tại của Boss (-{dmg} HP)!", "gold")
 
-            self.update_top_bar()
-            coin_lbl.config(text=f"💰 {self.player['coins']} Xu  |  💎 {self.player['gems']} Đá Quý")
+            self.update_hp_bars()
+            sync_shop_header()
 
         pve_items = [
-            ("❤️ Bình Máu Lớn (+70 HP) - 35 Xu", 35, "heal"),
+            ("❤️ Bình Máu Lớn (+80 HP) - 35 Xu", 35, "heal"),
+            ("💖 Thánh Thủy Hồi Sinh (Đầy 100% HP) - 90 Xu", 90, "full_heal"),
             ("🛡️ Khiên Phản Đòn Boss - 60 Xu", 60, "shield"),
+            ("⚡ Huyết Thanh Cuồng Nộ (Đầy 100% Nộ) - 85 Xu", 85, "rage_pot"),
+            ("🐾 Thuốc Tăng Lực (Reset Hồi Chiêu Pet & Nghề) - 55 Xu", 55, "pet_reset"),
             ("✨ Thuốc Giải & Phá Khóa Phase - 45 Xu", 45, "purify"),
-            ("🔭 Kính Chiếu Yêu (Khoanh vùng) - 75 Xu", 75, "radar"),
-            ("💣 Bom Hàng Đơn Vị - 100 Xu", 100, "bomb"),
+            ("🔭 Kính Viễn Vọng (Khoanh vùng siêu hẹp) - 75 Xu", 75, "radar"),
+            ("💣 Bom Hàng Đơn Vị (Lộ số cuối) - 100 Xu", 100, "bomb"),
             ("🔨 Búa Phá Giáp (-30% HP Boss) - 150 Xu", 150, "hammer"),
         ]
         for txt, c, code in pve_items:
             tk.Button(tab_items, text=txt, font=("Arial", 8, "bold"), bg="#313244", fg="white", bd=0, pady=4, cursor="hand2", command=lambda cost=c, cd=code: buy_item(cost, cd)).pack(fill="x", pady=2)
 
+        # KHU 2: LÒ RÈN THẦN BINH & NGUYÊN LIỆU
         tab_forge = tk.Frame(notebook, bg="#1e1e2e", padx=8, pady=10)
         notebook.add(tab_forge, text="⚒️ Lò Rèn")
 
-        def upgrade(stat):
-            cost = self.player[stat] * 100
-            if self.player["coins"] < cost:
-                messagebox.showwarning("Thiếu Xu", f"Cần {cost} Xu để nâng cấp!", parent=win)
+        def buy_forge_stone():
+            if self.player["coins"] < 140:
+                messagebox.showwarning("Thiếu Xu", "Cần 140 Xu để mua 2 Đá Rèn!", parent=win)
                 return
-            self.player["coins"] -= cost
-            self.player[stat] += 1
+            self.player["coins"] -= 140
+            self.player["forge_stones"] = self.player.get("forge_stones", 0) + 2
             self.save_database()
-            self.update_top_bar()
-            self.log(f"⚒️ Nâng cấp thành công! {stat} đạt Lv.{self.player[stat]}!", "gold")
-            win.destroy()
-            self.open_super_shop()
+            sync_shop_header()
+            self.log("🪨 Đã mua +2 Đá Rèn Đột Phá Trang Bị!", "info")
 
         def socket_gem():
             req_gems = self.player["gem_socket_lv"] + 1
@@ -1353,51 +2099,201 @@ class NumberRPGv10:
             self.player["gems"] -= req_gems
             self.player["gem_socket_lv"] += 1
             self.save_database()
-            self.update_top_bar()
             self.log(f"💎 Khảm Đá Quý thành công (Lv.{self.player['gem_socket_lv']})!", "crit")
             win.destroy()
             self.open_super_shop()
 
-        tk.Button(tab_forge, text=f"🗡️ Rèn Kiếm (Lv.{self.player['weapon_lv']} -> {self.player['weapon_lv']+1}) | {self.player['weapon_lv']*100} Xu", font=("Arial", 8, "bold"), bg="#313244", fg="#fab387", bd=0, pady=7, command=lambda: upgrade("weapon_lv")).pack(fill="x", pady=3)
-        tk.Button(tab_forge, text=f"🛡️ Rèn Giáp (Lv.{self.player['armor_lv']} -> {self.player['armor_lv']+1}) | {self.player['armor_lv']*100} Xu", font=("Arial", 8, "bold"), bg="#313244", fg="#89b4fa", bd=0, pady=7, command=lambda: upgrade("armor_lv")).pack(fill="x", pady=3)
-        tk.Button(tab_forge, text=f"💍 Nhẫn Chí Mạng (Lv.{self.player['crit_lv']} -> {self.player['crit_lv']+1}) | {self.player['crit_lv']*100} Xu", font=("Arial", 8, "bold"), bg="#313244", fg="#f5c2e7", bd=0, pady=7, command=lambda: upgrade("crit_lv")).pack(fill="x", pady=3)
-        tk.Button(tab_forge, text=f"💎 Khảm Đá Quý (Lv.{self.player['gem_socket_lv']} -> {self.player['gem_socket_lv']+1}) | {self.player['gem_socket_lv']+1} Đá Quý", font=("Arial", 8, "bold"), bg="#313244", fg="#94e2d5", bd=0, pady=7, command=socket_gem).pack(fill="x", pady=3)
-
-        tab_gacha = tk.Frame(notebook, bg="#1e1e2e", padx=12, pady=12)
-        notebook.add(tab_gacha, text="🎰 Gacha")
-
-        tk.Label(tab_gacha, text="🎲 RƯƠNG BÁU THẦN BÍ (50 Xu / Lần)\nTự kiếm Xu và thử vận may đổi đời!", font=("Arial", 9), bg="#1e1e2e", fg="#cdd6f4", justify="center").pack(pady=8)
-        gacha_res = tk.Label(tab_gacha, text="Chúc bạn may mắn!", font=("Arial", 9, "bold"), bg="#1e1e2e", fg="#f9e2af", pady=8)
-        gacha_res.pack()
-
-        def spin_gacha():
-            if self.player["coins"] < 50:
-                messagebox.showwarning("Thiếu Xu", "Cần 50 Xu để quay Gacha!", parent=win)
+        def awaken_weapon():
+            req_gems = (self.player["awaken_lv"] + 1) * 3
+            req_coins = (self.player["awaken_lv"] + 1) * 500
+            if self.player["gems"] < req_gems or self.player["coins"] < req_coins:
+                messagebox.showwarning("Thiếu tài nguyên", f"Thức tỉnh vũ khí cần {req_coins} Xu và {req_gems} 💎 Đá Quý!", parent=win)
                 return
-            self.player["coins"] -= 50
-            roll = random.randint(1, 100)
-            if roll <= 35:
-                self.player["coins"] += 20
-                msg = "😢 Trúng an ủi: +20 Xu!"
-            elif roll <= 70:
-                self.player["coins"] += 100
-                msg = "🎉 Trúng thưởng vừa: +100 Xu!"
-            elif roll <= 90:
-                self.player["pet_food"] += 2
-                msg = "🍖 HIẾM! Nhận được +2 Thức Ăn Pet!"
-            else:
-                self.player["coins"] += 500
-                msg = "👑 JACKPOT THẦN THOẠI!! +500 XU!!"
+            self.player["coins"] -= req_coins
+            self.player["gems"] -= req_gems
+            self.player["awaken_lv"] += 1
+            self.save_database()
+            self.log(f"🔥 THỨC TỈNH VŨ KHÍ CẤP {self.player['awaken_lv']}! Xuyên giáp Golem & tăng cực đại sát thương!", "gold")
+            win.destroy()
+            self.open_super_shop()
+
+        tk.Button(tab_forge, text="🛡️ Mở Kho 6 Ô Trang Bị & Đột Phá Phẩm Chất", font=("Arial", 9, "bold"), bg="#fab387", fg="#11111b", bd=0, pady=8, cursor="hand2", command=lambda: (win.destroy(), self.open_gear_window())).pack(fill="x", pady=4)
+        tk.Button(tab_forge, text="🪨 Mua Gói 2 Đá Rèn Đột Phá - 140 Xu", font=("Arial", 8, "bold"), bg="#313244", fg="#a6e3a1", bd=0, pady=7, command=buy_forge_stone).pack(fill="x", pady=3)
+        tk.Button(tab_forge, text=f"💎 Khảm Đá Quý (Lv.{self.player['gem_socket_lv']} -> {self.player['gem_socket_lv']+1}) | {self.player['gem_socket_lv']+1} Đá Quý", font=("Arial", 8, "bold"), bg="#313244", fg="#94e2d5", bd=0, pady=7, command=socket_gem).pack(fill="x", pady=3)
+        tk.Button(tab_forge, text=f"🔥 Thức Tỉnh Thần Binh (Cấp {self.player['awaken_lv']} -> {self.player['awaken_lv']+1}) | {(self.player['awaken_lv']+1)*500} Xu + {(self.player['awaken_lv']+1)*3} 💎", font=("Arial", 8, "bold"), bg="#cba6f7", fg="#11111b", bd=0, pady=8, command=awaken_weapon).pack(fill="x", pady=5)
+
+        # KHU 3: CHỢ THẦN THÚ & ẤP TRỨNG
+        tab_pet_shop = tk.Frame(notebook, bg="#1e1e2e", padx=8, pady=8)
+        notebook.add(tab_pet_shop, text="🥚 Chợ Pet")
+
+        def buy_pet_supply(supply_type, cost_coins, cost_gems=0):
+            if self.player["coins"] < cost_coins or self.player["gems"] < cost_gems:
+                messagebox.showwarning("Thiếu tài nguyên", "Không đủ Xu hoặc Đá Quý!", parent=win)
+                return
+            self.player["coins"] -= cost_coins
+            self.player["gems"] -= cost_gems
+
+            if supply_type == "food1":
+                self.player["pet_food"] += 1
+                self.log("🍖 Đã mua +1 Thức Ăn Pet!", "info")
+            elif supply_type == "food5":
+                self.player["pet_food"] += 5
+                self.log("🍖 Đã mua gói +5 Thức Ăn Pet!", "info")
+            elif supply_type == "super_food":
+                self.player["super_food"] += 1
+                self.log("🥩 Đã mua +1 Thức Ăn Thần Thú VIP (+3 Cấp)!", "gold")
+            elif supply_type == "shards":
+                self.player["pet_shards"] += 5
+                self.log("🧩 Đã mua +5 Mảnh Đột Phá Pet!", "pet")
+            elif supply_type == "egg_normal":
+                pool = ["cat", "fox", "owl", "turtle"]
+                hatched = random.choice(pool)
+                if hatched in self.player["pets"]:
+                    self.player["pet_shards"] += 6
+                    msg = f"🥚 Trứng nở ra {PET_SPECIES[hatched]['stages'][0]} (Đã có) -> Quy đổi thành +6 🧩 Mảnh Pet!"
+                else:
+                    self.player["pets"][hatched] = {"lv": 1, "stars": 0}
+                    msg = f"🐣 CHÚC MỪNG! Trứng nở ra [{PET_SPECIES[hatched]['rarity']}] {PET_SPECIES[hatched]['stages'][0]}!"
+                self.log(msg, "gold")
+                messagebox.showinfo("Kết Quả Ấp Trứng", msg, parent=win)
+            elif supply_type == "egg_legend":
+                pool = ["wolf", "unicorn", "dragon", "phoenix"]
+                hatched = random.choices(pool, weights=[35, 30, 25, 10], k=1)[0]
+                if hatched in self.player["pets"]:
+                    self.player["pet_shards"] += 12
+                    msg = f"🌟 Trứng Truyền Thuyết nở ra {PET_SPECIES[hatched]['stages'][0]} (Đã có) -> Quy đổi thành +12 🧩 Mảnh Pet!"
+                else:
+                    self.player["pets"][hatched] = {"lv": 1, "stars": 0}
+                    msg = f"🔥 SIÊU PHẨM!! Trứng Truyền Thuyết nở ra [{PET_SPECIES[hatched]['rarity']}] {PET_SPECIES[hatched]['stages'][0]}!"
+                self.log(msg, "gold")
+                messagebox.showinfo("Kết Quả Ấp Trứng Truyền Thuyết", msg, parent=win)
 
             self.save_database()
-            self.update_top_bar()
-            coin_lbl.config(text=f"💰 {self.player['coins']} Xu  |  💎 {self.player['gems']} Đá Quý")
-            gacha_res.config(text=msg)
-            self.log(f"🎰 [Gacha] {msg}", "gold")
+            sync_shop_header()
 
-        tk.Button(tab_gacha, text="🎲 MỞ RƯƠNG NGAY (50 Xu)", font=("Arial", 10, "bold"), bg="#f9e2af", fg="#11111b", bd=0, pady=8, padx=18, cursor="hand2", command=spin_gacha).pack(pady=8)
+        def upgrade_collar():
+            cur_c = self.player.get("pet_collar_lv", 0)
+            if cur_c >= len(PET_COLLARS) - 1:
+                messagebox.showinfo("Tối đa", "Vòng Cổ Thần Thú đã đạt cấp tối đa!", parent=win)
+                return
+            nxt = PET_COLLARS[cur_c + 1]
+            if self.player["coins"] < nxt["cost_coins"] or self.player["gems"] < nxt["cost_gems"]:
+                messagebox.showwarning("Thiếu tài nguyên", f"Nâng cấp lên {nxt['name']} cần {nxt['cost_coins']} Xu và {nxt['cost_gems']} 💎!", parent=win)
+                return
+            self.player["coins"] -= nxt["cost_coins"]
+            self.player["gems"] -= nxt["cost_gems"]
+            self.player["pet_collar_lv"] = cur_c + 1
+            self.save_database()
+            self.log(f"👑 Nâng cấp thành công {nxt['name']} (Hiệu lực kỹ năng Pet x{nxt['bonus']})!", "gold")
+            win.destroy()
+            self.open_super_shop()
+
+        tk.Button(tab_pet_shop, text="🍖 Mua 1 Thức Ăn Pet (+1 Lv) - 40 Xu", font=("Arial", 8, "bold"), bg="#313244", fg="white", bd=0, pady=5, command=lambda: buy_pet_supply("food1", 40)).pack(fill="x", pady=2)
+        tk.Button(tab_pet_shop, text="🍖 Mua Combo 5 Thức Ăn Pet - 180 Xu", font=("Arial", 8, "bold"), bg="#313244", fg="#a6e3a1", bd=0, pady=5, command=lambda: buy_pet_supply("food5", 180)).pack(fill="x", pady=2)
+        tk.Button(tab_pet_shop, text="🥩 Mua Thức Ăn VIP (+3 Lv) - 110 Xu", font=("Arial", 8, "bold"), bg="#313244", fg="#f9e2af", bd=0, pady=5, command=lambda: buy_pet_supply("super_food", 110)).pack(fill="x", pady=2)
+        tk.Button(tab_pet_shop, text="🧩 Mua 5 Mảnh Đột Phá Pet - 150 Xu", font=("Arial", 8, "bold"), bg="#313244", fg="#cba6f7", bd=0, pady=5, command=lambda: buy_pet_supply("shards", 150)).pack(fill="x", pady=2)
+        tk.Button(tab_pet_shop, text="🥚 Ấp Trứng Thú Cưng (R / SR) - 250 Xu", font=("Arial", 8, "bold"), bg="#89b4fa", fg="#11111b", bd=0, pady=6, command=lambda: buy_pet_supply("egg_normal", 250)).pack(fill="x", pady=3)
+        tk.Button(tab_pet_shop, text="🌟 Ấp Trứng Truyền Thuyết (SSR / UR) - 600 Xu + 2 💎", font=("Arial", 8, "bold"), bg="#f9e2af", fg="#11111b", bd=0, pady=6, command=lambda: buy_pet_supply("egg_legend", 600, 2)).pack(fill="x", pady=3)
+
+        cur_c = self.player.get("pet_collar_lv", 0)
+        if cur_c < len(PET_COLLARS) - 1:
+            nxt_c = PET_COLLARS[cur_c + 1]
+            c_txt = f"📿 Nâng Vòng Cổ: {nxt_c['name']} (x{nxt_c['bonus']}) | {nxt_c['cost_coins']} Xu + {nxt_c['cost_gems']} 💎"
+        else:
+            c_txt = "👑 Vòng Cổ Thần Thú Đã Đạt Cấp Tối Đa!"
+        tk.Button(tab_pet_shop, text=c_txt, font=("Arial", 8, "bold"), bg="#fab387", fg="#11111b", bd=0, pady=6, command=upgrade_collar).pack(fill="x", pady=3)
+
+        # KHU 4: VÒNG QUAY GACHA CÓ BẢO HIỂM PITY
+        tab_gacha = tk.Frame(notebook, bg="#1e1e2e", padx=12, pady=10)
+        notebook.add(tab_gacha, text="🎰 Gacha")
+
+        pity_lbl = tk.Label(tab_gacha, text=f"🎲 RƯƠNG BÁU ĐA VŨ TRỤ (50 Xu hoặc 1 🎟️ / Lần)\nBảo hiểm Pity: {self.player['gacha_pity']}/10 (Đạt 10 chắc chắn trúng Hiếm!)", font=("Arial", 8, "bold"), bg="#1e1e2e", fg="#cdd6f4", justify="center")
+        pity_lbl.pack(pady=6)
+
+        gacha_res = tk.Label(tab_gacha, text="Chúc bạn quay trúng Thần Thú UR hoặc Jackpot!", font=("Arial", 9, "bold"), bg="#1e1e2e", fg="#f9e2af", pady=8, wraplength=460)
+        gacha_res.pack()
+
+        def pull_once():
+            self.player["gacha_pity"] += 1
+            is_pity = self.player["gacha_pity"] >= 10
+            roll = 95 if is_pity else random.randint(1, 100)
+
+            if roll <= 38:
+                self.player["coins"] += 25
+                return "😢 Túi Xu Nhỏ (+25 Xu)"
+            elif roll <= 68:
+                self.player["pet_food"] += 1
+                return "🍖 +1 Thức Ăn Pet"
+            elif roll <= 85:
+                self.player["coins"] += 90
+                return "🎉 Túi Xu Lớn (+90 Xu)"
+            elif roll <= 95:
+                self.player["gacha_pity"] = 0
+                self.player["forge_stones"] = self.player.get("forge_stones", 0) + 2
+                self.player["gems"] += 1
+                return "💎 HIẾM! +1 Đá Quý & +2 Đá Rèn Trang Bị"
+            else:
+                self.player["gacha_pity"] = 0
+                if "phoenix" not in self.player["pets"] and random.randint(1, 100) <= 35:
+                    self.player["pets"]["phoenix"] = {"lv": 1, "stars": 0}
+                    return "👑 SIÊU THẦN THOẠI!! TRIỆU HỒI PHƯỢNG HOÀNG BẤT TỬ (UR)!!"
+                self.player["coins"] += 400
+                self.player["skill_points"] = self.player.get("skill_points", 0) + 1
+                return "👑 JACKPOT!! +400 Xu & +1 Điểm Kỹ Năng SP!"
+
+        def spin_gacha(times=1):
+            for _ in range(times):
+                if self.player["gacha_tickets"] > 0:
+                    self.player["gacha_tickets"] -= 1
+                elif self.player["coins"] >= 50:
+                    self.player["coins"] -= 50
+                else:
+                    messagebox.showwarning("Thiếu Xu / Vé", "Không đủ 50 Xu hoặc Vé Quay!", parent=win)
+                    break
+                res = pull_once()
+                gacha_res.config(text=res)
+                self.log(f"🎰 [Gacha] {res}", "gold")
+
+            self.save_database()
+            pity_lbl.config(text=f"🎲 RƯƠNG BÁU ĐA VŨ TRỤ (50 Xu hoặc 1 🎟️ / Lần)\nBảo hiểm Pity: {self.player['gacha_pity']}/10 (Đạt 10 chắc chắn trúng Hiếm!)")
+            sync_shop_header()
+
+        btn_g_row = tk.Frame(tab_gacha, bg="#1e1e2e")
+        btn_g_row.pack(pady=8)
+        tk.Button(btn_g_row, text="🎲 QUAY x1 (50 Xu / 1🎟️)", font=("Arial", 9, "bold"), bg="#f9e2af", fg="#11111b", bd=0, pady=8, padx=12, cursor="hand2", command=lambda: spin_gacha(1)).pack(side="left", padx=5)
+        tk.Button(btn_g_row, text="🔥 QUAY NHANH x5 (250 Xu)", font=("Arial", 9, "bold"), bg="#fab387", fg="#11111b", bd=0, pady=8, padx=12, cursor="hand2", command=lambda: spin_gacha(5)).pack(side="left", padx=5)
+
+        # KHU 5: CHỢ ĐÁ QUÝ VIP
+        tab_vip = tk.Frame(notebook, bg="#1e1e2e", padx=10, pady=10)
+        notebook.add(tab_vip, text="💎 Đổi Đá Quý")
+
+        tk.Label(tab_vip, text="💎 SÀN GIAO DỊCH ĐÁ QUÝ CAO CẤP", font=("Arial", 9, "bold"), bg="#1e1e2e", fg="#94e2d5").pack(pady=(0, 8))
+
+        def exchange_gem(cost_g, reward_type):
+            if self.player["gems"] < cost_g:
+                messagebox.showwarning("Thiếu Đá Quý", f"Cần {cost_g} 💎 Đá Quý!", parent=win)
+                return
+            self.player["gems"] -= cost_g
+            if reward_type == "pack_coins":
+                gain = 350 * (1 + self.player["rebirth"])
+                self.player["coins"] += gain
+                self.log(f"💎 Đổi 5 Đá Quý lấy +{gain} Xu!", "gold")
+            elif reward_type == "pack_tickets":
+                self.player["gacha_tickets"] += 3
+                self.log("💎 Đổi 2 Đá Quý lấy +3 Vé Quay Gacha 🎟️!", "info")
+            elif reward_type == "pack_sp":
+                self.player["skill_points"] = self.player.get("skill_points", 0) + 2
+                self.player["forge_stones"] = self.player.get("forge_stones", 0) + 3
+                self.log("💎 Đổi 4 Đá Quý lấy +2 Điểm Kỹ Năng SP & +3 Đá Rèn!", "crit")
+            self.save_database()
+            sync_shop_header()
+
+        tk.Button(tab_vip, text="🎟️ Đổi 2 💎 -> Nhận 3 Vé Quay Gacha", font=("Arial", 8, "bold"), bg="#313244", fg="#f9e2af", bd=0, pady=7, command=lambda: exchange_gem(2, "pack_tickets")).pack(fill="x", pady=4)
+        tk.Button(tab_vip, text="🌟 Đổi 4 💎 -> +2 Điểm Kỹ Năng SP & +3 Đá Rèn", font=("Arial", 8, "bold"), bg="#313244", fg="#cba6f7", bd=0, pady=7, command=lambda: exchange_gem(4, "pack_sp")).pack(fill="x", pady=4)
+        tk.Button(tab_vip, text="💰 Đổi 5 💎 -> Rương Vàng Khổng Lồ (+350 Xu x Chuyển Sinh)", font=("Arial", 8, "bold"), bg="#313244", fg="#a6e3a1", bd=0, pady=7, command=lambda: exchange_gem(5, "pack_coins")).pack(fill="x", pady=4)
+
 
 if __name__ == "__main__":
     root = tk.Tk()
-    app = NumberRPGv10(root)
+    app = NumberRPGv12(root)
     root.mainloop()
