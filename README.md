@@ -1,4 +1,4 @@
-The game is made by me with Python.
+The game is made by me with Python.(Copy in Maingame and use it in Python)
 
 ## 📖 Introduce
 Number RPG is a single-file Python desktop strategy and role-playing game built with Tkinter. What begins as a classic number-guessing challenge evolves into a full-featured progression RPG and local multiplayer party arena—starting every player, forge elemental weapons, evolve companions, conquer multi-phase bosses, and battle friends on the same computer.
